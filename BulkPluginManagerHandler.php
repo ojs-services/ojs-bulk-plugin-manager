@@ -10,6 +10,9 @@
  * plugins   — installed plugins (JSON, read only)
  * diagnose  — integrity diagnostic of one plugin (POST + CSRF, JSON);
  *             writes only into scratch folders and removes them
+ * catalog   — ojs-services plugins with the package for this OJS line (JSON, read only)
+ * install   — install or update one ojs-services plugin (POST + CSRF, JSON);
+ *             see BpmInstaller for the order of work and the undo
  */
 
 namespace APP\plugins\generic\bulkPluginManager;
@@ -37,7 +40,7 @@ class BulkPluginManagerHandler extends Handler
         // Site administrators and journal managers (the tool's purpose).
         $this->addRoleAssignment(
             [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER],
-            ['index', 'plugins', 'diagnose']
+            ['index', 'plugins', 'diagnose', 'catalog', 'install']
         );
     }
 
@@ -78,6 +81,8 @@ class BulkPluginManagerHandler extends Handler
                 'urls' => [
                     'plugins' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'plugins'),
                     'diagnose' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'diagnose'),
+                    'catalog' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'catalog'),
+                    'install' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'install'),
                 ],
                 'ojsVersion' => VersionCheck::getCurrentCodeVersion()->getVersionString(),
                 'php' => PHP_VERSION,
@@ -196,6 +201,87 @@ class BulkPluginManagerHandler extends Handler
 
     /** @var array<string,array<string,string>> category => application name => folder */
     private array $folderMap = [];
+
+    /**
+     * ojs-services plugins: newest package for this OJS line and the installed
+     * version (read only; GitHub answers are cached for an hour).
+     */
+    public function catalog($args, $request)
+    {
+        try {
+            $releases = new BpmReleases($this->ojsLine());
+            $descriptions = $releases->repoDescriptions();
+            $installed = [];
+            foreach (DB::table('versions')->where('current', 1)->where('product_type', 'like', 'plugins.%')
+                ->get(['product_type', 'product', 'major', 'minor', 'revision', 'build']) as $row) {
+                $installed[strtolower($row->product)] = "{$row->major}.{$row->minor}.{$row->revision}.{$row->build}";
+            }
+            $list = [];
+            foreach ($releases->orgRepos() as $repo) {
+                $pkg = $releases->newestInRepo($repo);
+                if ($pkg === null) {
+                    continue;
+                }
+                $current = $installed[strtolower($pkg['product'])] ?? null;
+                $list[] = [
+                    'repo' => $repo,
+                    'product' => $pkg['product'],
+                    'description' => $descriptions[$repo] ?? '',
+                    'available' => $pkg['version'],
+                    'installed' => $current,
+                    'state' => $current === null ? 'install' : (version_compare($pkg['version'], $current, '>') ? 'update' : 'current'),
+                    'protected' => in_array($pkg['product'], BpmInstaller::PROTECTED_PRODUCTS, true),
+                ];
+            }
+            usort($list, fn ($a, $b) => strcasecmp($a['product'], $b['product']));
+            $this->sendJson(['status' => 'ok', 'plugins' => $list]);
+        } catch (Throwable $e) {
+            error_log('BulkPluginManager catalog: ' . $e->getMessage());
+            $this->sendJson(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Install or update one ojs-services plugin. The package is looked up on
+     * the server from the repository name; no URL is taken from the request.
+     */
+    public function install($args, $request)
+    {
+        if (!$request->isPost() || !$request->checkCSRF()) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid request.'], 403);
+        }
+        $repo = (string) $request->getUserVar('repo');
+        $product = (string) $request->getUserVar('product');
+        if (!preg_match('/^[A-Za-z0-9._-]+$/', $repo) || !preg_match('/^[A-Za-z0-9]+$/', $product)) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid plugin.'], 400);
+        }
+
+        @set_time_limit(300);
+        $integrity = new BpmIntegrity();
+        $downloadDir = null;
+        try {
+            $releases = new BpmReleases($this->ojsLine());
+            if (!in_array($repo, $releases->orgRepos(), true)) {
+                throw new \Exception('Unknown ojs-services repository. Nothing was changed.');
+            }
+            $package = $releases->newestInRepo($repo, $product);
+            if ($package === null) {
+                throw new \Exception('No package of this plugin for this OJS version was found. Nothing was changed.');
+            }
+            $downloadDir = $integrity->makeScratch(rtrim(sys_get_temp_dir(), '/\\'), 'bpm_inst_d_');
+            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+            $response = (new BpmInstaller($integrity))->install($archive, $product)
+                + ['package' => ['asset' => $package['asset'], 'repo' => $repo, 'tag' => $package['tag'], 'sha256' => hash_file('sha256', $archive)]];
+        } catch (Throwable $e) {
+            error_log('BulkPluginManager install ' . $repo . '/' . $product . ': ' . $e->getMessage());
+            $response = ['status' => 'error', 'message' => $e->getMessage(), 'stages' => []];
+        } finally {
+            if ($downloadDir !== null) {
+                $integrity->removeTree($downloadDir);
+            }
+        }
+        $this->sendJson($response);
+    }
 
     /**
      * Folder of an installed plugin. Usually plugins/<category>/<product>, but

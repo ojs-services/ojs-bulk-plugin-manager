@@ -28,6 +28,11 @@
 </div>
 <div class="bpm-scroll"><table id="bpmPlugins" aria-live="polite"></table></div>
 <div class="bpm-result" id="bpmResult"></div>
+<h2 class="bpm-section" data-t="osTitle"></h2>
+<div class="bpm-box"><p style="margin:0" data-t="osIntro"></p></div>
+<div class="bpm-tools"><button type="button" class="bpm-btn" id="bpmLoadCatalog" data-t="osLoad"></button></div>
+<div class="bpm-scroll"><table id="bpmCatalog" aria-live="polite"></table></div>
+<div class="bpm-result" id="bpmInstallResult" aria-live="polite"></div>
 <script>var BPM_CONFIG = {$bpmConfig};</script>
 {literal}
 <script>
@@ -56,7 +61,14 @@
 			v_retryFixes: 'Files were lost while copying ({where}), and copying them once more fixed it. Installing with a check-and-retry step would avoid the loss.',
 			v_copyLoss: 'Files are lost while copying ({where}) and a second copy does not help.',
 			v_extractLoss: 'Files are already lost while extracting the package into the temporary folder.',
-			v_fsOnly: 'The loss happens only on the file system of the OJS folder, not in the system temp folder.'
+			v_fsOnly: 'The loss happens only on the file system of the OJS folder, not in the system temp folder.',
+			osTitle: 'Install or update ojs-services plugins',
+			osIntro: 'Install and update use the package built for this OJS version. Before the plugin folder changes, the current version is backed up (ZIP) together with its database version record. The new files are copied one by one, every copy is checked and missing files are copied once more. If a file is still missing, OJS cannot run the plugin\'s installation step, or the plugin does not load, the previous version and its version record are restored automatically.',
+			osLoad: 'Load the list', osReload: 'Reload the list', available: 'Available', repo: 'Repository',
+			installNow: 'Install', updateNow: 'Update', upToDate: 'up to date', notInstalled: 'not installed', selfNote: 'update it from the OJS plugin page',
+			confirmInstall: 'Install {p} {v}?', confirmUpdate: 'Update {p} from {from} to {v}? The current version is backed up first and restored automatically if anything fails.',
+			installing: 'Working…', instOk: 'Done', instFail: 'Not completed',
+			backup: 'Backup', smoke: 'Load test', smoke_passed: 'passed', smoke_failed: 'failed', smoke_skipped: 'skipped (no command-line PHP on this server; logged)'
 		},
 		tr: {
 			title: 'Toplu Eklenti Yöneticisi', version: 'Sürüm',
@@ -80,7 +92,14 @@
 			v_retryFixes: 'Kopyalarken dosya kayboldu ({where}); bir kez daha kopyalamak sorunu çözdü. Denetleyip yeniden deneyen bir kurulum bu kaybı önler.',
 			v_copyLoss: 'Kopyalarken dosya kayboluyor ({where}) ve ikinci kopya da işe yaramıyor.',
 			v_extractLoss: 'Dosyalar, paket geçici klasöre açılırken kayboluyor.',
-			v_fsOnly: 'Kayıp yalnız OJS klasörünün dosya sisteminde oluyor, sistemin geçici klasöründe olmuyor.'
+			v_fsOnly: 'Kayıp yalnız OJS klasörünün dosya sisteminde oluyor, sistemin geçici klasöründe olmuyor.',
+			osTitle: 'ojs-services eklentilerini kur ya da güncelle',
+			osIntro: 'Kurulum ve güncelleme, bu OJS sürümü için hazırlanmış paketi kullanır. Eklenti klasörü değişmeden önce mevcut sürüm, veritabanındaki sürüm kaydıyla birlikte yedeklenir (ZIP). Yeni dosyalar tek tek kopyalanır, her kopya denetlenir, eksik dosyalar bir kez daha kopyalanır. Hâlâ eksik dosya varsa, OJS eklentinin kurulum adımını çalıştıramazsa ya da eklenti yüklenemezse önceki sürüm ve sürüm kaydı kendiliğinden geri gelir.',
+			osLoad: 'Listeyi yükle', osReload: 'Listeyi yenile', available: 'Mevcut', repo: 'Depo',
+			installNow: 'Kur', updateNow: 'Güncelle', upToDate: 'güncel', notInstalled: 'kurulu değil', selfNote: 'OJS eklenti sayfasından güncelleyin',
+			confirmInstall: '{p} {v} kurulsun mu?', confirmUpdate: '{p}, {from} sürümünden {v} sürümüne güncellensin mi? Mevcut sürüm önce yedeklenir; bir şey ters giderse kendiliğinden geri gelir.',
+			installing: 'Çalışıyor…', instOk: 'Tamamlandı', instFail: 'Tamamlanmadı',
+			backup: 'Yedek', smoke: 'Yükleme testi', smoke_passed: 'geçti', smoke_failed: 'başarısız', smoke_skipped: 'atlandı (bu sunucuda komut satırı PHP yok; günlüğe yazıldı)'
 		}
 	};
 	var lang = (function () { try { var s = localStorage.getItem('bpmLang'); if (s === 'en' || s === 'tr') return s; } catch (e) {} return C.locale === 'tr' ? 'tr' : 'en'; })();
@@ -170,8 +189,16 @@
 			+ '<dt>' + esc(t('installed')) + '</dt><dd>' + esc(r.plugin.installedVersion || '-') + '</dd>'
 			+ '<dt>Server</dt><dd>OJS ' + esc(r.server.ojs) + ' · PHP ' + esc(r.server.php) + ' · ' + esc(r.server.os) + (r.server.software ? ' · ' + esc(r.server.software) : '') + '</dd></dl>';
 		h += '<h3>' + esc(t('verdict')) + '</h3><div class="bpm-box">' + verdict(r).map(function (v) { return '<p style="margin:.2rem 0">' + esc(v) + '</p>'; }).join('') + '</div>';
-		h += '<div class="bpm-scroll"><table><thead><tr><th>' + esc(t('stage')) + '</th><th>' + esc(t('step')) + '</th><th>' + esc(t('location')) + '</th><th class="num">' + esc(t('expected')) + '</th><th class="num">' + esc(t('present')) + '</th><th class="num">' + esc(t('missing')) + '</th><th class="num">' + esc(t('size')) + '</th><th>' + esc(t('result')) + '</th></tr></thead><tbody>';
-		(r.stages || []).forEach(function (s) {
+		h += stagesHtml(r.stages || []);
+		h += '<p><button type="button" class="bpm-btn bpm-secondary" id="bpmDownload">' + esc(t('download')) + '</button></p>';
+		box.innerHTML = h;
+	}
+
+	// Stage table and the missing files of every incomplete stage.
+	function stagesHtml(stages) {
+		if (!stages.length) return '';
+		var h = '<div class="bpm-scroll"><table><thead><tr><th>' + esc(t('stage')) + '</th><th>' + esc(t('step')) + '</th><th>' + esc(t('location')) + '</th><th class="num">' + esc(t('expected')) + '</th><th class="num">' + esc(t('present')) + '</th><th class="num">' + esc(t('missing')) + '</th><th class="num">' + esc(t('size')) + '</th><th>' + esc(t('result')) + '</th></tr></thead><tbody>';
+		stages.forEach(function (s) {
 			var res = s.skipped ? ['warn', t('skipped')] : (s.ok ? ['ok', t('ok')] : ['bad', t('bad')]);
 			h += '<tr><td>' + esc(s.id) + '</td><td>' + esc(stageLabel(s)) + '</td><td>' + esc(s.location) + (s.error ? '<br><small>' + esc(s.error) + '</small>' : '') + '</td>'
 				+ '<td class="num">' + esc(s.expected != null ? s.expected : '') + '</td><td class="num">' + esc(s.present != null ? s.present : '') + '</td>'
@@ -179,7 +206,7 @@
 				+ '<td><span class="bpm-tag ' + res[0] + '">' + esc(res[1]) + '</span></td></tr>';
 		});
 		h += '</tbody></table></div>';
-		(r.stages || []).forEach(function (s) {
+		stages.forEach(function (s) {
 			var paths = (s.missing || []).concat((s.sizeMismatch || []).map(function (m) { return m.path; }));
 			if (!paths.length) return;
 			var g = byFolder(paths);
@@ -187,9 +214,50 @@
 			Object.keys(g).sort().forEach(function (d) { h += '<tr><td>' + esc(d) + '</td><td>' + g[d].map(esc).join('<br>') + '</td></tr>'; });
 			h += '</tbody></table></div>';
 		});
-		h += '<p><button type="button" class="bpm-btn bpm-secondary" id="bpmDownload">' + esc(t('download')) + '</button></p>';
+		return h;
+	}
+
+	var catalog = null, lastInstall = null;
+
+	function renderCatalog() {
+		var tbl = $('bpmCatalog'), btn = $('bpmLoadCatalog');
+		if (btn) btn.textContent = t(catalog ? 'osReload' : 'osLoad');
+		if (!catalog) { tbl.innerHTML = ''; return; }
+		if (catalog.status !== 'ok') { tbl.innerHTML = '<tbody><tr><td>' + esc(t('error')) + ': ' + esc(catalog.message || '') + '</td></tr></tbody>'; return; }
+		var h = '<thead><tr><th>' + esc(t('plugin')) + '</th><th>' + esc(t('repo')) + '</th><th>' + esc(t('installed')) + '</th><th>' + esc(t('available')) + '</th><th></th></tr></thead><tbody>';
+		(catalog.plugins || []).forEach(function (p) {
+			var act;
+			if (p['protected']) act = '<small>' + esc(t('selfNote')) + '</small>';
+			else if (p.state === 'current') act = '<span class="bpm-tag ok">' + esc(t('upToDate')) + '</span>';
+			else act = '<button type="button" class="bpm-btn" data-repo="' + esc(p.repo) + '" data-product="' + esc(p.product) + '" data-version="' + esc(p.available) + '" data-from="' + esc(p.installed || '') + '">' + esc(t(p.state === 'update' ? 'updateNow' : 'installNow')) + '</button>';
+			h += '<tr><td>' + esc(p.product) + (p.description ? '<br><small>' + esc(p.description) + '</small>' : '') + '</td><td>' + esc(p.repo) + '</td><td>' + esc(p.installed || t('notInstalled')) + '</td><td>' + esc(p.available) + '</td><td>' + act + '</td></tr>';
+		});
+		tbl.innerHTML = h + '</tbody>';
+	}
+
+	function renderInstall(r) {
+		var box = $('bpmInstallResult');
+		if (!r) { box.innerHTML = ''; return; }
+		var ok = r.status === 'ok';
+		var h = '<div class="bpm-box ' + (ok ? 'bpm-ok' : 'bpm-bad') + '"><strong>' + esc(t(ok ? 'instOk' : 'instFail')) + ':</strong> ' + esc((r.product ? r.product + ' — ' : '') + (r.message || '')) + '</div>';
+		var meta = '';
+		if (r['package']) meta += '<dt>' + esc(t('package')) + '</dt><dd>' + esc(r['package'].asset) + '</dd><dt>SHA-256</dt><dd>' + esc(r['package'].sha256) + '</dd>';
+		if (r.installedVersion) meta += '<dt>' + esc(t('installed')) + '</dt><dd>' + esc(r.installedVersion) + '</dd>';
+		if (r.backup) meta += '<dt>' + esc(t('backup')) + '</dt><dd>' + esc(r.backup) + '</dd>';
+		if (r.smokeTest) meta += '<dt>' + esc(t('smoke')) + '</dt><dd>' + esc(t('smoke_' + r.smokeTest)) + '</dd>';
+		if (meta) h += '<dl class="bpm-meta">' + meta + '</dl>';
+		h += stagesHtml(r.stages || []);
 		box.innerHTML = h;
-		$('bpmDownload').addEventListener('click', downloadReport);
+	}
+
+	function loadCatalog() {
+		var btn = $('bpmLoadCatalog');
+		if (btn) { btn.disabled = true; btn.textContent = t('loading'); }
+		request('GET', C.urls.catalog, null, function (d) {
+			catalog = d;
+			var b = $('bpmLoadCatalog'); if (b) b.disabled = false;
+			renderCatalog();
+		});
 	}
 
 	function downloadReport() {
@@ -240,7 +308,29 @@
 	}
 
 	document.addEventListener('click', function (e) {
-		var b = e.target.closest ? e.target.closest('#bpmPlugins button[data-prod]') : null;
+		if (!e.target.closest) return;
+		if (e.target.closest('#bpmDownload')) { downloadReport(); return; }
+		if (e.target.closest('#bpmLoadCatalog')) { loadCatalog(); return; }
+		var ib = e.target.closest('#bpmCatalog button[data-repo]');
+		if (ib) {
+			var from = ib.getAttribute('data-from'), prod = ib.getAttribute('data-product'), ver = ib.getAttribute('data-version');
+			if (!window.confirm(from ? t('confirmUpdate', { p: prod, from: from, v: ver }) : t('confirmInstall', { p: prod, v: ver }))) return;
+			var buttons = document.querySelectorAll('#bpmCatalog button[data-repo], #bpmPlugins button[data-prod], #bpmLoadCatalog');
+			buttons.forEach(function (x) { x.disabled = true; });
+			ib.textContent = t('installing');
+			renderInstall(null);
+			var ibody = 'csrfToken=' + encodeURIComponent(C.csrfToken) + '&repo=' + encodeURIComponent(ib.getAttribute('data-repo')) + '&product=' + encodeURIComponent(prod);
+			request('POST', C.urls.install, ibody, function (d) {
+				lastInstall = d;
+				buttons.forEach(function (x) { x.disabled = false; });
+				renderInstall(d);
+				loadPlugins();
+				loadCatalog();
+				$('bpmInstallResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+			});
+			return;
+		}
+		var b = e.target.closest('#bpmPlugins button[data-prod]');
 		if (b) {
 			var all = document.querySelectorAll('#bpmPlugins button[data-prod]');
 			all.forEach(function (x) { x.disabled = true; });
@@ -255,11 +345,11 @@
 			});
 			return;
 		}
-		var l = e.target.closest ? e.target.closest('#bpmApp [data-lang]') : null;
+		var l = e.target.closest('#bpmApp [data-lang]');
 		if (l) {
 			lang = l.getAttribute('data-lang');
 			try { localStorage.setItem('bpmLang', lang); } catch (err) {}
-			applyStatic(); renderSelf(); renderPlugins(); renderResult(lastResult);
+			applyStatic(); renderSelf(); renderPlugins(); renderResult(lastResult); renderCatalog(); renderInstall(lastInstall);
 		}
 	});
 	// The backend mounts the page as a Vue app and replaces these elements,

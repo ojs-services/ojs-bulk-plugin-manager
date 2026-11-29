@@ -27,6 +27,7 @@
 .bpm .bpm-tag.bad{background:var(--bpm-bad-bg);color:var(--bpm-bad)}
 .bpm .bpm-tag.warn{background:var(--bpm-warn-bg);color:var(--bpm-warn)}
 .bpm .bpm-files{margin:.25rem 0 0;padding-left:1.1rem;font-family:monospace;font-size:12px;max-height:240px;overflow:auto}
+.bpm h2.bpm-section{font-size:1.25rem;margin:2rem 0 .5rem;padding-top:1rem;border-top:1px solid var(--bpm-line)}
 .bpm .bpm-result h2{font-size:1.15rem;margin:1.25rem 0 .5rem}
 .bpm .bpm-result h3{font-size:1rem;margin:1rem 0 .4rem}
 .bpm .bpm-meta{display:grid;grid-template-columns:max-content 1fr;gap:.15rem 1rem;margin:0}

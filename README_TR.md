@@ -1,12 +1,12 @@
 # OJS 3.4 / 3.5 Toplu Eklenti Yöneticisi
 
-![Version](https://img.shields.io/badge/versiyon-2.0.0-blue)
+![Version](https://img.shields.io/badge/versiyon-2.1.0-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/lisans-GPL--3.0-orange)
 
 [English](README.md)
 
-Eksik ya da bozuk eklenti dosyalarını bulur. 2.0, OJS 3.4 ve 3.5 için ilk sürümdür; bütünlük tanısını içerir. OJS 3.3 için 1.x sürümünü kullanın.
+ojs-services eklentilerini dosya dosya bütünlük denetimiyle kurar ve günceller; eksik ya da bozuk eklenti dosyalarını bulur. 2.x sürümü OJS 3.4 ve 3.5 içindir; OJS 3.3 için 1.x sürümünü kullanın.
 
 ## Ne yapar
 
@@ -20,6 +20,15 @@ Eksik ya da bozuk eklenti dosyalarını bulur. 2.0, OJS 3.4 ve 3.5 için ilk sü
   6. bütün geçici klasörleri siler.
 
   **`plugins/` altına hiçbir şey yazılmaz, hiçbir şey değiştirilmez.** Sonuç kısa bir açıklamayla tablo olarak gösterilir; metin rapor olarak indirilebilir.
+- **ojs-services eklentilerini kurma ve güncelleme:** ojs-services eklentileri bu OJS sürümünün paketi, kurulu sürüm ve "Kur" ya da "Güncelle" düğmesiyle listelenir. İş sırası:
+  1. paketi açar ve kendi dosya listesiyle denetler;
+  2. `version.xml`'i (eklenti adı, kategori, klasör adı) ve paketin bu OJS sürümü için yapıldığını denetler;
+  3. mevcut sürümü (ZIP) ve veritabanındaki sürüm kaydını yedekler;
+  4. yeni dosyaları tek tek kopyalar, her kopyayı denetler, eksikleri bir kez daha kopyalar;
+  5. OJS'in kendi kurulum ya da güncelleme adımını çalıştırır;
+  6. eklentiyi ayrı bir PHP sürecinde yükler.
+
+  Hâlâ eksik dosya varsa, OJS'in adımı başarısız olursa ya da eklenti yüklenemezse önceki sürüm ve sürüm kaydı kendiliğinden geri gelir. Aynı sürümü yeniden kurma, klasörü kaybolmuş eklenti ve sürüm kaydı olmayan klasör reddedilir (bunlar onarımdır). Toplu Eklenti Yöneticisi kendini değiştirmez.
 - **Kendini denetleme:** Paketteki `manifest.json`, her dosyayı boyutu ve SHA-256 değeriyle listeler. Sayfa açılınca eklenti kendi dosyalarını buna göre denetler. Sunucu yüklemede dosya kaybettiyse hangilerinin eksik olduğunu söyler.
 
 ## Neden

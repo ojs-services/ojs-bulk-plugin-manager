@@ -11,7 +11,7 @@ msgid "plugins.generic.bulkPluginManager.displayName"
 msgstr "Bulk Plugin Manager"
 
 msgid "plugins.generic.bulkPluginManager.description"
-msgstr "Checks plugin packages and installed plugin files for missing or damaged files, and shows a per-stage integrity report."
+msgstr "Installs and updates ojs-services plugins with a file-by-file integrity check and automatic restore, and finds missing or damaged plugin files."
 
 msgid "plugins.generic.bulkPluginManager.open"
 msgstr "Open Bulk Plugin Manager"

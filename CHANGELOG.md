@@ -3,6 +3,12 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.1.0.0 — 2026-11-29 — OJS 3.4–3.5
+- Install and update ojs-services plugins from a list (loaded on request; the package built for this OJS version, newest first).
+- Every install or update is checked file by file: the package is extracted and checked, the new files are copied one by one with every copy checked, and missing files are copied once more. A file that is still missing stops the install.
+- Before the plugin folder changes, the current version is backed up (ZIP) with its database version record. If a file is still missing, OJS's own installation or upgrade step fails, the plugin does not load in a separate PHP process, or any other error occurs, the previous version and the version record are restored automatically.
+- Refused, with nothing changed: packages for another OJS version (a `<compatibility>` block for another line, or OJS 3.3 code without one), a package folder that does not match the plugin name, the same or an older version, a plugin whose folder is missing, a folder without a version record, and Bulk Plugin Manager itself.
+
 ## 2.0.0.0 — 2026-11-29 — OJS 3.4–3.5
 - First release for OJS 3.4 and 3.5 (one package for both).
 - Plugin list with folder state: folder missing, class file missing, OJS 3.3 code that cannot load, `version.xml` missing.

@@ -1,12 +1,12 @@
 # Bulk Plugin Manager for OJS 3.4 / 3.5
 
-![Version](https://img.shields.io/badge/version-2.0.0-blue)
+![Version](https://img.shields.io/badge/version-2.1.0-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/license-GPL--3.0-orange)
 
 [Türkçe](README_TR.md)
 
-Finds missing or damaged plugin files. Version 2.0 is the first release for OJS 3.4 and 3.5; it contains the integrity diagnostic. For OJS 3.3 use the 1.x line.
+Installs and updates ojs-services plugins with a file-by-file integrity check, and finds missing or damaged plugin files. The 2.x line is for OJS 3.4 and 3.5; for OJS 3.3 use the 1.x line.
 
 ## What it does
 
@@ -20,6 +20,15 @@ Finds missing or damaged plugin files. Version 2.0 is the first release for OJS 
   6. deletes all temporary folders.
 
   **Nothing under `plugins/` is written or changed.** The result is shown as a table, with a short explanation, and can be downloaded as a text report.
+- **Install or update ojs-services plugins:** a list of ojs-services plugins with the package for this OJS version, the installed version and an Install or Update button. The order of work:
+  1. extract the package and check it against its own file list;
+  2. check `version.xml` (plugin name, category, folder name) and that the package is built for this OJS version;
+  3. back up the current version (ZIP) and its database version record;
+  4. copy the new files one by one, check every copy and copy missing files once more;
+  5. run OJS's own installation or upgrade step;
+  6. load the plugin in a separate PHP process.
+
+  If a file is still missing, OJS's step fails or the plugin does not load, the previous version and its version record are restored automatically. Installing the same version again, a plugin whose folder is missing and a folder without a version record are refused (that is a repair). Bulk Plugin Manager does not replace itself.
 - **Self-check:** the package contains `manifest.json`, which lists every file with its size and SHA-256. When the page opens, the plugin checks its own files against it. If the server dropped files during the upload, the page says which ones.
 
 ## Why

@@ -1,58 +1,62 @@
 {
  "files": {
+  "BpmInstaller.php": {
+   "sha256": "d657dcd1f3a983cd2efd83a7ecf577e046d439fc00e65cf5fca579260691d465",
+   "size": 22808
+  },
   "BpmIntegrity.php": {
    "sha256": "4ca5487b8783c6e8e709b97cea5dcd509b2dde39941b99e04a2283c139968700",
    "size": 10988
   },
   "BpmReleases.php": {
-   "sha256": "323044753f855accd6f5b0824dc31b7df9b2359501d3546d12178c553084cbbb",
-   "size": 8137
+   "sha256": "e2da7f5b121a13b3474e70866e0dec424ebee69405873007bf6e02fa15fa8d3d",
+   "size": 9418
   },
   "BulkPluginManagerHandler.php": {
-   "sha256": "c48b6b86570e1aca1550bad15d9f0a49001389c56d1039366ad276d80241df67",
-   "size": 12045
+   "sha256": "19167392bccbd76d4250017dfe1b4c97d7584636a8dbb64ea2a4c04e6798a0f3",
+   "size": 16571
   },
   "BulkPluginManagerPlugin.php": {
-   "sha256": "0c4fb837ad68d84cade01ff9a6873b49c346fa2e04393d150e12d39acbcb9427",
-   "size": 4148
+   "sha256": "529cf5ba966764e43478795ce41fa20150ec39c2857eb04d84ca9c731d227c99",
+   "size": 4178
   },
   "CHANGELOG.md": {
-   "sha256": "1bf072a23577a6aa54d93a58163ee767b89fab895ac2dccba50f6084154b0798",
-   "size": 6113
+   "sha256": "86727b2a8fa8fbc8c358450c8aa139b15bd28e50fb6f4881cd7811d23a2c6a8b",
+   "size": 7185
   },
   "LICENSE": {
    "sha256": "4546c19072d5d5387f5466255667cdc76cfaa121ded6297693f01b19f639ae12",
    "size": 715
   },
   "README.md": {
-   "sha256": "7880ca727095d24bed7fb45cccce1c21c528e568e8c5a3a72d40cd777ad0f84f",
-   "size": 3260
+   "sha256": "58b37d07a6021408acd9e91fe6fb32788b0fabaaa87846993e0cdd2ae93ea21b",
+   "size": 4245
   },
   "README_TR.md": {
-   "sha256": "32025d2417e21d35779e3f4eb2aeda9da041a5924deda9d65c05ce139981d8be",
-   "size": 3443
+   "sha256": "2913c69b8298f267d4a982ae10ee5cd997446a8995025ba620c840b51ae13dd7",
+   "size": 4477
   },
   "bulkPluginManager.css": {
-   "sha256": "05fc0fe40c05eea5ccdf0629e5ac0b8e80e8a70bf76e446b000cd07f081cee61",
-   "size": 3047
+   "sha256": "85f8b9dfe3c52fd8000f53ef79fe960668c60e8a358632f50c4cbd44f5582920",
+   "size": 3160
   },
   "bulkPluginManager.tpl": {
-   "sha256": "90286208922bda6ff072656409bb47d9318bc2158ad14f7e88248cbdcee14954",
-   "size": 18281
+   "sha256": "a82acdd9fe2874d72a5ae7f112d11917b55d79eabf585c132e3b0befd635030a",
+   "size": 25058
   },
   "locale/en/locale.po": {
-   "sha256": "7810497d62a4d257938832ebe38cd01396c1c100b218255380ce3892c1ead7a4",
-   "size": 540
+   "sha256": "cf69d7f4c1795c0d491cf4245335cd5c255d24a7bb19f980807477c571b7ae04",
+   "size": 564
   },
   "locale/tr/locale.po": {
-   "sha256": "5290aaeff2d2e74d6bdbcdf6fb8aab1b9ef8938b041327c29866d9174081f978",
-   "size": 569
+   "sha256": "b1bdd5249de4df00dbb27126b3c6af121554f18e1aa03a73ff6ac5e73657906c",
+   "size": 584
   },
   "version.xml": {
-   "sha256": "e18b0656dde37d9de52e24b2f1c71d2f699d0e33eb4b4c97275553a041c5e5ff",
+   "sha256": "c131afd9220ed6e46f580d0893ccadc4903f568239f795896c1a9cf5190c9b17",
    "size": 434
   }
  },
  "product": "bulkPluginManager",
- "version": "2.0.0.0"
+ "version": "2.1.0.0"
 }

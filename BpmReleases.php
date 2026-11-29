@@ -47,32 +47,10 @@ class BpmReleases
     {
         $repos = $this->orgRepos();
         foreach ($this->candidateRepos($product, $repos) as $repo) {
-            $found = [];
-            foreach ($this->repoReleases($repo) as $release) {
-                if (!empty($release['draft'])) {
-                    continue;
-                }
-                foreach ((array) ($release['assets'] ?? []) as $asset) {
-                    $name = (string) ($asset['name'] ?? '');
-                    if (!preg_match(self::ASSET_PATTERN, $name, $m)
-                        || strcasecmp($m[1], $product) !== 0
-                        || !empty($m[5])
-                        || !$this->lineCovered($m[2], $m[3] ?? '')) {
-                        continue;
-                    }
-                    $found[] = [
-                        'repo' => $repo,
-                        'tag' => (string) ($release['tag_name'] ?? ''),
-                        'asset' => $name,
-                        'url' => (string) ($asset['browser_download_url'] ?? ''),
-                        'version' => $m[4],
-                    ];
-                }
-            }
+            $found = $this->repoPackages($repo, $product);
             if (!$found) {
                 continue;
             }
-            usort($found, fn ($a, $b) => version_compare($b['version'], $a['version']));
             $pick = $found[0];
             foreach ($found as $candidate) {
                 if ($installedVersion !== null && version_compare($candidate['version'], $installedVersion, '==')) {
@@ -84,6 +62,69 @@ class BpmReleases
             return $pick;
         }
         return null;
+    }
+
+    /**
+     * Newest package of a repository for this OJS line (for install / update).
+     */
+    public function newestInRepo(string $repo, ?string $product = null): ?array
+    {
+        return $this->repoPackages($repo, $product)[0] ?? null;
+    }
+
+    /**
+     * Packages of one repository for this OJS line, newest first; demo builds
+     * never.
+     *
+     * @return array<int, array{repo: string, tag: string, asset: string, url: string, version: string, product: string}>
+     */
+    public function repoPackages(string $repo, ?string $product = null): array
+    {
+        $found = [];
+        foreach ($this->repoReleases($repo) as $release) {
+            if (!empty($release['draft'])) {
+                continue;
+            }
+            foreach ((array) ($release['assets'] ?? []) as $asset) {
+                $name = (string) ($asset['name'] ?? '');
+                if (!preg_match(self::ASSET_PATTERN, $name, $m)
+                    || ($product !== null && strcasecmp($m[1], $product) !== 0)
+                    || !empty($m[5])
+                    || !$this->lineCovered($m[2], $m[3] ?? '')) {
+                    continue;
+                }
+                $found[] = [
+                    'repo' => $repo,
+                    'tag' => (string) ($release['tag_name'] ?? ''),
+                    'asset' => $name,
+                    'url' => (string) ($asset['browser_download_url'] ?? ''),
+                    'version' => $m[4],
+                    'product' => $m[1],
+                ];
+            }
+        }
+        usort($found, fn ($a, $b) => version_compare($b['version'], $a['version']));
+        return $found;
+    }
+
+    /**
+     * Repository descriptions (from the cached organisation listing).
+     *
+     * @return array<string, string> repo => description
+     */
+    public function repoDescriptions(): array
+    {
+        $out = [];
+        for ($page = 1; $page <= 3; $page++) {
+            $batch = $this->apiGet('/orgs/' . self::ORG . '/repos?per_page=100&page=' . $page, 'repos_' . $page);
+            foreach ($batch as $repo) {
+                $out[(string) ($repo['name'] ?? '')] = (string) ($repo['description'] ?? '');
+            }
+            if (count($batch) < 100) {
+                break;
+            }
+        }
+        return $out;
     }
 
     /**

@@ -70,7 +70,7 @@ class BulkPluginManagerPlugin extends GenericPlugin
      */
     public function getDescription()
     {
-        return $this->text('description', 'Checks plugin packages and installed plugin files for missing or damaged files.');
+        return $this->text('description', 'Installs and updates ojs-services plugins with an integrity check, and finds missing or damaged plugin files.');
     }
 
     /**
