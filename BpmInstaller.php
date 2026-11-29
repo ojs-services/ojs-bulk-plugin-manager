@@ -172,7 +172,7 @@ class BpmInstaller
             if ($undo !== null) {
                 error_log('BulkPluginManager: install of ' . $undo['product'] . ' failed after changes began: ' . $message);
                 try {
-                    $restored = $this->rollback($undo);
+                    $restored = $this->rollback($undo, $stages);
                 } catch (Throwable $r) {
                     error_log('BulkPluginManager: RESTORE FAILED for ' . $undo['product'] . ': ' . $r->getMessage());
                     $restored = 'restoring the previous state also failed (' . $r->getMessage() . ')';
@@ -350,27 +350,68 @@ class BpmInstaller
     }
 
     /**
-     * Undo: remove the new files, put the previous version back from its ZIP
-     * backup, restore the versions rows.
+     * Undo. With a backup (update, repair): the ZIP is extracted into a scratch
+     * folder and written back into the plugin folder in place, file by file,
+     * every copy checked, missing files written once more; files the backup
+     * does not have (brought by the new version) are deleted afterwards. The
+     * folder is not removed and recreated: some servers lose files on that
+     * path. Without a backup (new install): the plugin folder is removed.
+     * The versions rows are written back exactly as they were in both cases.
+     *
+     * @param array $stages restore stages are appended for the result table
      */
-    private function rollback(array $undo): string
+    private function rollback(array $undo, array &$stages): string
     {
-        $this->integrity->removeTree($undo['dest']);
-        $restored = 'the plugin was removed';
-        if ($undo['zip'] && is_file($undo['zip'])) {
+        if (!$undo['zip'] || !is_file($undo['zip'])) {
+            $this->integrity->removeTree($undo['dest']);
+            $this->restoreVersionRows($undo['productType'], $undo['product'], $undo['rows']);
+            return 'the plugin was removed';
+        }
+
+        $scratch = null;
+        try {
             $zip = new ZipArchive();
             if ($zip->open($undo['zip']) !== true) {
                 throw new Exception('the backup could not be opened');
             }
+            $expected = [];
             for ($i = 0; $i < $zip->numFiles; $i++) {
-                $this->integrity->assertSafePath(str_replace('\\', '/', (string) $zip->getNameIndex($i)));
+                $stat = $zip->statIndex($i);
+                $name = str_replace('\\', '/', (string) $stat['name']);
+                $this->integrity->assertSafePath($name);
+                if (substr($name, -1) !== '/') {
+                    $expected[$name] = (int) $stat['size'];
+                }
             }
-            $zip->extractTo($undo['dest']);
+            $scratch = $this->integrity->makeScratch(rtrim(sys_get_temp_dir(), '/\\'), 'bpm_restore_');
+            $zip->extractTo($scratch);
             $zip->close();
-            $restored = 'the previous version was restored';
+
+            $location = 'plugins/' . basename(dirname($undo['dest'])) . '/' . basename($undo['dest']);
+            $this->integrity->copyTree($scratch, $undo['dest'], $expected);
+            $copied = $this->integrity->compare($undo['dest'], $expected);
+            $stages[] = ['id' => 'R1', 'step' => 'restore', 'location' => $location] + $copied;
+            $retryPaths = array_merge($copied['missing'], array_column($copied['sizeMismatch'], 'path'));
+            $this->integrity->retry($scratch, $undo['dest'], $retryPaths);
+            $final = $this->integrity->compare($undo['dest'], $expected);
+            $stages[] = ['id' => 'R2', 'step' => 'restoreRetry', 'location' => $location, 'retried' => count($retryPaths)] + $final;
+            // files of the failed new version that the backup does not have
+            $this->removeStaleFiles($undo['dest'], $expected);
+        } finally {
+            if ($scratch !== null) {
+                $this->integrity->removeTree($scratch);
+            }
+            $this->restoreVersionRows($undo['productType'], $undo['product'], $undo['rows']);
         }
-        $this->restoreVersionRows($undo['productType'], $undo['product'], $undo['rows']);
-        return $restored;
+
+        if (!$final['ok']) {
+            $bad = array_merge($final['missing'], array_column($final['sizeMismatch'], 'path'));
+            error_log('BulkPluginManager: RESTORE INCOMPLETE for ' . $undo['product'] . ': ' . implode(', ', $bad));
+            return 'the previous version could not be fully restored: ' . count($bad) . ' file(s) could not be written back ('
+                . implode(', ', array_slice($bad, 0, 10)) . (count($bad) > 10 ? ', …' : '')
+                . '); the backup is kept as ' . basename($undo['zip']);
+        }
+        return 'the previous version was restored';
     }
 
     private function captureVersionRows(string $productType, string $product): array

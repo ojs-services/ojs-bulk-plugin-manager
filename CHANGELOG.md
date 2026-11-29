@@ -3,6 +3,11 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.2.2.0 — 2026-11-29 — OJS 3.4–3.5
+- Undo after a failed update or repair writes the previous version back in place, file by file, with every file checked and missing files written once more; files that the failed version brought are deleted afterwards. The plugin folder is no longer removed and recreated. The database version records are restored exactly as before.
+- If files still cannot be written back, the message lists them, says that the previous version could not be fully restored, and names the backup file that is kept.
+- A failed new install still removes the plugin.
+
 ## 2.2.1.0 — 2026-11-29 — OJS 3.4–3.5
 - Update to a version that already has a database version record (a site that went back to an older version): that record becomes the current one instead of a duplicate record being inserted. Undo restores the previous current record.
 - The Repair button is shown only for plugins that have an ojs-services package (for site administrators the list is loaded when the page opens); other plugins are still refused on the server.

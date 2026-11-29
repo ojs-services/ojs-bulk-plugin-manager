@@ -51,7 +51,7 @@
 			selfNone: 'Bulk Plugin Manager could not check its own files: {e}.',
 			resultFor: 'Diagnostic result', package: 'Package', pkgVersion: 'Package version', same: 'same as installed', notSame: 'installed version not found; newest package used',
 			stage: 'Stage', step: 'Step', location: 'Location', expected: 'Expected', present: 'Present', missing: 'Missing', size: 'Size differs', result: 'Result',
-			s_extract: 'extract', s_copy: 'copy', s_retry: 'retry once', s_installed: 'installed folder (read only)',
+			s_extract: 'extract', s_copy: 'copy', s_retry: 'retry once', s_installed: 'installed folder (read only)', s_restore: 'write back previous version', s_restoreRetry: 'write back, retry once',
 			ok: 'complete', bad: 'incomplete', skipped: 'skipped',
 			missingFiles: 'Missing or different files', perFolder: 'Missing or different files by folder', folderCol: 'Folder',
 			verdict: 'What this means', download: 'Download report', error: 'Error',
@@ -84,7 +84,7 @@
 			selfNone: 'Toplu Eklenti Yöneticisi kendi dosyalarını denetleyemedi: {e}.',
 			resultFor: 'Tanı sonucu', package: 'Paket', pkgVersion: 'Paket sürümü', same: 'kurulu sürümle aynı', notSame: 'kurulu sürümün paketi bulunamadı; en yeni paket kullanıldı',
 			stage: 'Aşama', step: 'Adım', location: 'Yer', expected: 'Beklenen', present: 'Var', missing: 'Eksik', size: 'Boyut farklı', result: 'Sonuç',
-			s_extract: 'açma', s_copy: 'kopyalama', s_retry: 'bir kez daha deneme', s_installed: 'kurulu klasör (yalnız okuma)',
+			s_extract: 'açma', s_copy: 'kopyalama', s_retry: 'bir kez daha deneme', s_installed: 'kurulu klasör (yalnız okuma)', s_restore: 'önceki sürümü geri yazma', s_restoreRetry: 'geri yazma, bir kez daha deneme',
 			ok: 'tam', bad: 'eksik', skipped: 'atlandı',
 			missingFiles: 'Eksik ya da farklı dosyalar', perFolder: 'Klasöre göre eksik ya da farklı dosyalar', folderCol: 'Klasör',
 			verdict: 'Bunun anlamı', download: 'Raporu indir', error: 'Hata',
@@ -157,7 +157,7 @@
 	}
 
 	function stageLabel(s) {
-		var step = { extract: t('s_extract'), copy: t('s_copy'), retry: t('s_retry'), installed: t('s_installed') }[s.step] || s.step;
+		var step = { extract: t('s_extract'), copy: t('s_copy'), retry: t('s_retry'), installed: t('s_installed'), restore: t('s_restore'), restoreRetry: t('s_restoreRetry') }[s.step] || s.step;
 		return step;
 	}
 
