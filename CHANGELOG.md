@@ -3,6 +3,15 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.0.0.0 — 2026-11-29 — OJS 3.4–3.5
+- First release for OJS 3.4 and 3.5 (one package for both).
+- Plugin list with folder state: folder missing, class file missing, OJS 3.3 code that cannot load, `version.xml` missing.
+- Integrity diagnostic: checks an installed plugin against its ojs-services package. The package is extracted and copied file by file into temporary folders only (system temp and OJS's cache folder), every stage is compared with the package's file list (count and size), missing files are copied once more, the installed folder is read without changes, and the temporary folders are deleted. Result table, explanation and downloadable report.
+- Self-check: `manifest.json` (path, size, SHA-256 of every file); the plugin reports its own missing or changed files.
+- Normal page requests do no extra work; English fallback for the plugin's own texts.
+
+The 1.x entries below belong to the OJS 3.3 line.
+
 ## 1.12.5.1 — 2026-11-27 — OJS 3.3
 - Install and update: if anything fails after the existing plugin has started to be replaced — including PHP errors, not only reported failures — the previous version (files and database version record) is restored. Before, such an error could leave the plugin removed or half-updated.
 - The temporary download folder is removed after each install on Windows servers too.

@@ -1,0 +1,217 @@
+<?php
+
+/**
+ * @file plugins/generic/bulkPluginManager/BpmReleases.php
+ *
+ * @class BpmReleases
+ * @brief Finds the ojs-services release package of a plugin for this OJS line.
+ *
+ * Package names follow <product>-ojs<line>[-<line>]-<version>[-demo|-yama].tar.gz.
+ * Only packages whose line covers the running OJS version are used; demo
+ * builds never. The release with the installed version is preferred, so the
+ * installed files can be compared with exactly the package they came from.
+ */
+
+namespace APP\plugins\generic\bulkPluginManager;
+
+use APP\core\Application;
+use Exception;
+use PKP\config\Config;
+use PKP\core\Core;
+
+class BpmReleases
+{
+    public const ORG = 'ojs-services';
+
+    public const ASSET_PATTERN = '/^([A-Za-z0-9]+)-ojs(3\.\d+)(?:-(3\.\d+))?-(\d+(?:\.\d+){1,3})(?:-(demo|yama))?\.tar\.gz$/';
+
+    /** Repositories that are not installable plugins */
+    public const EXCLUDED_REPOS = ['ojs-bulk-plugin-manager', 'bulkPluginManager'];
+
+    public const CACHE_TTL = 3600;
+
+    /** Largest package that is downloaded, bytes */
+    public const MAX_PACKAGE_BYTES = 52428800;
+
+    public function __construct(private string $ojsLine)
+    {
+    }
+
+    /**
+     * The package for $product: same version as installed when it exists,
+     * otherwise the newest one for this OJS line.
+     *
+     * @return array{repo: string, tag: string, asset: string, url: string, version: string, sameAsInstalled: bool}|null
+     */
+    public function findPackage(string $product, ?string $installedVersion): ?array
+    {
+        $repos = $this->orgRepos();
+        foreach ($this->candidateRepos($product, $repos) as $repo) {
+            $found = [];
+            foreach ($this->repoReleases($repo) as $release) {
+                if (!empty($release['draft'])) {
+                    continue;
+                }
+                foreach ((array) ($release['assets'] ?? []) as $asset) {
+                    $name = (string) ($asset['name'] ?? '');
+                    if (!preg_match(self::ASSET_PATTERN, $name, $m)
+                        || strcasecmp($m[1], $product) !== 0
+                        || !empty($m[5])
+                        || !$this->lineCovered($m[2], $m[3] ?? '')) {
+                        continue;
+                    }
+                    $found[] = [
+                        'repo' => $repo,
+                        'tag' => (string) ($release['tag_name'] ?? ''),
+                        'asset' => $name,
+                        'url' => (string) ($asset['browser_download_url'] ?? ''),
+                        'version' => $m[4],
+                    ];
+                }
+            }
+            if (!$found) {
+                continue;
+            }
+            usort($found, fn ($a, $b) => version_compare($b['version'], $a['version']));
+            $pick = $found[0];
+            foreach ($found as $candidate) {
+                if ($installedVersion !== null && version_compare($candidate['version'], $installedVersion, '==')) {
+                    $pick = $candidate;
+                    break;
+                }
+            }
+            $pick['sameAsInstalled'] = $installedVersion !== null && version_compare($pick['version'], $installedVersion, '==');
+            return $pick;
+        }
+        return null;
+    }
+
+    /**
+     * Download a package into $dir; only HTTPS from github.com/ojs-services.
+     */
+    public function download(string $url, string $dir, string $assetName): string
+    {
+        $parts = parse_url($url);
+        if (!$parts || strtolower($parts['scheme'] ?? '') !== 'https' || strtolower($parts['host'] ?? '') !== 'github.com'
+            || stripos($parts['path'] ?? '', '/' . self::ORG . '/') !== 0 || !preg_match(self::ASSET_PATTERN, $assetName)) {
+            throw new Exception('Only ojs-services release packages are downloaded.');
+        }
+        $file = $dir . '/' . $assetName;
+        Application::get()->getHttpClient()->request('GET', $url, [
+            'sink' => $file,
+            'timeout' => 120,
+            'headers' => ['User-Agent' => 'OJS-Bulk-Plugin-Manager'],
+        ]);
+        $size = is_file($file) ? filesize($file) : 0;
+        if ($size < 100 || $size > self::MAX_PACKAGE_BYTES) {
+            throw new Exception('The package could not be downloaded.');
+        }
+        return $file;
+    }
+
+    /**
+     * Does the package line (or range) cover the running OJS line?
+     */
+    public function lineCovered(string $from, string $to): bool
+    {
+        $to = $to !== '' ? $to : $from;
+        return version_compare($this->ojsLine, $from, '>=') && version_compare($this->ojsLine, $to, '<=');
+    }
+
+    /**
+     * Repositories most likely to hold $product, best first: exact name, then
+     * names containing it (e.g. ojs-journal-metrics for journalMetrics).
+     *
+     * @param string[] $repos
+     *
+     * @return string[]
+     */
+    public function candidateRepos(string $product, array $repos): array
+    {
+        $norm = fn (string $s) => strtolower(preg_replace('/[^A-Za-z0-9]/', '', $s));
+        $p = $norm($product);
+        $exact = $contains = [];
+        foreach ($repos as $repo) {
+            $r = $norm($repo);
+            if ($r === $p) {
+                $exact[] = $repo;
+            } elseif ($p !== '' && str_contains($r, $p)) {
+                $contains[] = $repo;
+            }
+        }
+        return array_merge($exact, $contains);
+    }
+
+    /**
+     * Names of the organisation's active repositories.
+     *
+     * @return string[]
+     */
+    public function orgRepos(): array
+    {
+        $names = [];
+        for ($page = 1; $page <= 3; $page++) {
+            $batch = $this->apiGet('/orgs/' . self::ORG . '/repos?per_page=100&page=' . $page, 'repos_' . $page);
+            foreach ($batch as $repo) {
+                if (!empty($repo['archived']) || !empty($repo['disabled'])
+                    || in_array($repo['name'] ?? '', self::EXCLUDED_REPOS, true)) {
+                    continue;
+                }
+                $names[] = (string) $repo['name'];
+            }
+            if (count($batch) < 100) {
+                break;
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Releases of one repository (newest 100).
+     */
+    public function repoReleases(string $repo): array
+    {
+        if (!preg_match('/^[A-Za-z0-9._-]+$/', $repo)) {
+            return [];
+        }
+        return $this->apiGet('/repos/' . self::ORG . '/' . $repo . '/releases?per_page=100', 'rel_' . $repo);
+    }
+
+    /**
+     * GitHub API GET with a one-hour cache in OJS's cache folder.
+     */
+    private function apiGet(string $path, string $cacheKey): array
+    {
+        $cacheFile = Core::getBaseDir() . '/cache/bpm_gh_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $cacheKey) . '.json';
+        if (is_file($cacheFile) && time() - filemtime($cacheFile) < self::CACHE_TTL) {
+            $data = json_decode((string) @file_get_contents($cacheFile), true);
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+        $headers = ['User-Agent' => 'OJS-Bulk-Plugin-Manager', 'Accept' => 'application/vnd.github+json'];
+        $token = trim((string) Config::getVar('bulk_plugin_manager', 'github_token', ''));
+        if ($token !== '') {
+            $headers['Authorization'] = 'Bearer ' . $token;
+        }
+        try {
+            $response = Application::get()->getHttpClient()->request('GET', 'https://api.github.com' . $path, [
+                'headers' => $headers,
+                'timeout' => 20,
+            ]);
+            $data = json_decode((string) $response->getBody(), true);
+        } catch (\Throwable $e) {
+            // rate limit or network: fall back to an older cached copy when there is one
+            $data = is_file($cacheFile) ? json_decode((string) @file_get_contents($cacheFile), true) : null;
+            if (!is_array($data)) {
+                throw new Exception('GitHub could not be reached: ' . $e->getMessage());
+            }
+            return $data;
+        }
+        if (!is_array($data)) {
+            return [];
+        }
+        @file_put_contents($cacheFile, json_encode($data));
+        return $data;
+    }
+}

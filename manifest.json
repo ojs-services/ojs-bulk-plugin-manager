@@ -1,0 +1,58 @@
+{
+ "files": {
+  "BpmIntegrity.php": {
+   "sha256": "4ca5487b8783c6e8e709b97cea5dcd509b2dde39941b99e04a2283c139968700",
+   "size": 10988
+  },
+  "BpmReleases.php": {
+   "sha256": "323044753f855accd6f5b0824dc31b7df9b2359501d3546d12178c553084cbbb",
+   "size": 8137
+  },
+  "BulkPluginManagerHandler.php": {
+   "sha256": "c48b6b86570e1aca1550bad15d9f0a49001389c56d1039366ad276d80241df67",
+   "size": 12045
+  },
+  "BulkPluginManagerPlugin.php": {
+   "sha256": "0c4fb837ad68d84cade01ff9a6873b49c346fa2e04393d150e12d39acbcb9427",
+   "size": 4148
+  },
+  "CHANGELOG.md": {
+   "sha256": "1bf072a23577a6aa54d93a58163ee767b89fab895ac2dccba50f6084154b0798",
+   "size": 6113
+  },
+  "LICENSE": {
+   "sha256": "4546c19072d5d5387f5466255667cdc76cfaa121ded6297693f01b19f639ae12",
+   "size": 715
+  },
+  "README.md": {
+   "sha256": "7880ca727095d24bed7fb45cccce1c21c528e568e8c5a3a72d40cd777ad0f84f",
+   "size": 3260
+  },
+  "README_TR.md": {
+   "sha256": "32025d2417e21d35779e3f4eb2aeda9da041a5924deda9d65c05ce139981d8be",
+   "size": 3443
+  },
+  "bulkPluginManager.css": {
+   "sha256": "05fc0fe40c05eea5ccdf0629e5ac0b8e80e8a70bf76e446b000cd07f081cee61",
+   "size": 3047
+  },
+  "bulkPluginManager.tpl": {
+   "sha256": "90286208922bda6ff072656409bb47d9318bc2158ad14f7e88248cbdcee14954",
+   "size": 18281
+  },
+  "locale/en/locale.po": {
+   "sha256": "7810497d62a4d257938832ebe38cd01396c1c100b218255380ce3892c1ead7a4",
+   "size": 540
+  },
+  "locale/tr/locale.po": {
+   "sha256": "5290aaeff2d2e74d6bdbcdf6fb8aab1b9ef8938b041327c29866d9174081f978",
+   "size": 569
+  },
+  "version.xml": {
+   "sha256": "e18b0656dde37d9de52e24b2f1c71d2f699d0e33eb4b4c97275553a041c5e5ff",
+   "size": 434
+  }
+ },
+ "product": "bulkPluginManager",
+ "version": "2.0.0.0"
+}

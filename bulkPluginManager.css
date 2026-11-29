@@ -1,0 +1,37 @@
+/**
+ * Bulk Plugin Manager (OJS 3.4 / 3.5) page styles.
+ * Added to the page head inline by the handler: the backend mounts the page
+ * content as a Vue app, which drops <style> elements inside it.
+ */
+.bpm{--bpm-ok:#1b7f3b;--bpm-ok-bg:#e8f5ec;--bpm-bad:#b42318;--bpm-bad-bg:#fdecea;--bpm-warn:#8a5a00;--bpm-warn-bg:#fff4e0;--bpm-line:#dde1e6;--bpm-muted:#5f6b7a;--bpm-primary:#006798;font-size:14px;line-height:1.5;color:#1f2933;max-width:1200px}
+.bpm h1{font-size:1.5rem;margin:0 0 .25rem}
+.bpm .bpm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.bpm .bpm-sub{color:var(--bpm-muted);margin:0}
+.bpm .bpm-lang button{border:1px solid var(--bpm-line);background:#fff;padding:.25rem .6rem;cursor:pointer;border-radius:4px}
+.bpm .bpm-lang button[aria-pressed=true]{background:var(--bpm-primary);color:#fff;border-color:var(--bpm-primary)}
+.bpm .bpm-box{border:1px solid var(--bpm-line);border-radius:6px;padding:.75rem 1rem;margin:0 0 1rem;background:#fff}
+.bpm .bpm-ok{background:var(--bpm-ok-bg);border-color:#b7dfc3;color:var(--bpm-ok)}
+.bpm .bpm-bad{background:var(--bpm-bad-bg);border-color:#f3b8b2;color:var(--bpm-bad)}
+.bpm .bpm-warn{background:var(--bpm-warn-bg);border-color:#f1d29a;color:var(--bpm-warn)}
+.bpm table{width:100%;border-collapse:collapse;background:#fff}
+.bpm th,.bpm td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid var(--bpm-line);vertical-align:top}
+.bpm th{font-weight:600;background:#f6f8fa}
+.bpm td.num,.bpm th.num{text-align:right;font-variant-numeric:tabular-nums}
+.bpm .bpm-tools{display:flex;gap:.5rem;align-items:center;margin:0 0 .5rem;flex-wrap:wrap}
+.bpm input[type=search]{padding:.35rem .5rem;border:1px solid var(--bpm-line);border-radius:4px;min-width:240px}
+.bpm .bpm-btn{background:var(--bpm-primary);color:#fff;border:0;border-radius:4px;padding:.35rem .8rem;cursor:pointer;font-size:13px}
+.bpm .bpm-btn[disabled]{opacity:.55;cursor:wait}
+.bpm .bpm-btn.bpm-secondary{background:#fff;color:var(--bpm-primary);border:1px solid var(--bpm-primary)}
+.bpm .bpm-tag{display:inline-block;font-size:12px;padding:0 .45rem;border-radius:10px;font-weight:600}
+.bpm .bpm-tag.ok{background:var(--bpm-ok-bg);color:var(--bpm-ok)}
+.bpm .bpm-tag.bad{background:var(--bpm-bad-bg);color:var(--bpm-bad)}
+.bpm .bpm-tag.warn{background:var(--bpm-warn-bg);color:var(--bpm-warn)}
+.bpm .bpm-files{margin:.25rem 0 0;padding-left:1.1rem;font-family:monospace;font-size:12px;max-height:240px;overflow:auto}
+.bpm .bpm-result h2{font-size:1.15rem;margin:1.25rem 0 .5rem}
+.bpm .bpm-result h3{font-size:1rem;margin:1rem 0 .4rem}
+.bpm .bpm-meta{display:grid;grid-template-columns:max-content 1fr;gap:.15rem 1rem;margin:0}
+.bpm .bpm-meta dt{color:var(--bpm-muted)}
+.bpm .bpm-meta dd{margin:0;word-break:break-all}
+.bpm .bpm-scroll{overflow-x:auto}
+.bpm button:focus-visible,.bpm input:focus-visible{outline:2px solid var(--bpm-primary);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.bpm *{transition:none!important;animation:none!important}}

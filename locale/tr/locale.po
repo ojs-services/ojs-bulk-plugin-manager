@@ -1,0 +1,17 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "plugins.generic.bulkPluginManager.displayName"
+msgstr "Toplu Eklenti Yöneticisi"
+
+msgid "plugins.generic.bulkPluginManager.description"
+msgstr "Eklenti paketlerini ve kurulu eklenti dosyalarını eksik ya da bozuk dosya için denetler; aşama aşama bütünlük raporu gösterir."
+
+msgid "plugins.generic.bulkPluginManager.open"
+msgstr "Toplu Eklenti Yöneticisini Aç"

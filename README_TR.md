@@ -1,77 +1,66 @@
-# OJS Toplu Eklenti Yöneticisi
+# OJS 3.4 / 3.5 Toplu Eklenti Yöneticisi
 
-![Version](https://img.shields.io/badge/versiyon-1.12.5-blue)
-![OJS](https://img.shields.io/badge/OJS-3.3.x-green)
+![Version](https://img.shields.io/badge/versiyon-2.0.0-blue)
+![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/lisans-GPL--3.0-orange)
 
-Open Journal Systems (OJS) 3.3.x için kapsamlı eklenti yönetim paneli. Tüm eklentilerinizi tek sayfadan yönetin, güncelleyin, kurun ve sorunları giderin.
+[English](README.md)
 
-![Ekran Görüntüsü](screenshot1.png)
+Eksik ya da bozuk eklenti dosyalarını bulur. 2.0, OJS 3.4 ve 3.5 için ilk sürümdür; bütünlük tanısını içerir. OJS 3.3 için 1.x sürümünü kullanın.
 
-## Özellikler
+## Ne yapar
 
-- **Dashboard** - Tüm eklentilerin durum özetini tek bakışta görün
-- **Toplu İşlem** - Birden fazla eklentiyi seçip tek seferde güncelleyin/kurun
-- **OJS Services** - [github.com/ojs-services](https://github.com/ojs-services) eklentilerini doğrudan kurun, dergi bazında aktif/pasif yapın ve ayarlarını aynı karttan açın
-- **DB Senkronizasyon** - OJS eklenti sayfasını çökerten veritabanı-dosya uyumsuzluklarını tespit edip onarın
-- **Yedekleme & Geri Yükleme** - Güncelleme sırasında otomatik yedek, tek tıkla geri yükleme; eski yedekleri toplu temizleme (tümü, her eklentinin en yenisini koru, 30 günden eski)
-- **PKP Gallery** - Resmi PKP Eklenti Galerisi'nden uyumlu eklentileri kurun
-- **Kenar Menüsü** - OJS tarzı sol menü ile hızlı navigasyon
-- **Çift Dil** - Türkçe ve İngilizce arayüz
+- **Eklenti listesi:** Kurulu her eklenti klasör durumuyla gösterilir: klasör yok, sınıf dosyası yok, 3.4/3.5'te yüklenemeyen OJS 3.3 kodu, `version.xml` yok.
+- **Tanı:** Kurulu bir eklentiyi ojs-services paketiyle karşılaştırır:
+  1. bu OJS sürümüne uyan paketi indirir; varsa kurulu sürümle aynı paketi seçer;
+  2. paketi sistemin geçici klasörüne açar;
+  3. dosya dosya iki geçici klasöre kopyalar: sistemin geçici klasörü ve OJS'in `cache` klasörü (`plugins/` ile aynı disktedir);
+  4. her aşamayı paketin kendi dosya listesiyle (dosya sayısı ve boyutları) karşılaştırır; eksik dosyaları bir kez daha kopyalar;
+  5. kurulu eklenti klasörünü okur, eksik ya da farklı dosyaları listeler;
+  6. bütün geçici klasörleri siler.
+
+  **`plugins/` altına hiçbir şey yazılmaz, hiçbir şey değiştirilmez.** Sonuç kısa bir açıklamayla tablo olarak gösterilir; metin rapor olarak indirilebilir.
+- **Kendini denetleme:** Paketteki `manifest.json`, her dosyayı boyutu ve SHA-256 değeriyle listeler. Sayfa açılınca eklenti kendi dosyalarını buna göre denetler. Sunucu yüklemede dosya kaybettiyse hangilerinin eksik olduğunu söyler.
+
+## Neden
+
+Bazı sunucular, eklenti paketi OJS eklenti sayfasından yüklenirken dosya kaybediyor: her alt klasörden bir dosya. OJS ise yine "başarılı" diyor. Tanı, bunun sizin sunucunuzda olup olmadığını, hangi adımda (açma ya da kopyalama) olduğunu ve ikinci kopyanın sorunu çözüp çözmediğini gösterir.
 
 ## Kurulum
 
-1. [Releases](../../releases) sayfasından `bulkPluginManager-ojs3.3-<sürüm>.tar.gz` dosyasını (ör. `bulkPluginManager-ojs3.3-1.12.5.1.tar.gz`) indirin
-2. OJS kurulumunuzdaki `plugins/generic/` klasörüne çıkartın
-3. Web Sitesi Ayarları > Eklentiler > Genel Eklentiler altından **Bulk Plugin Manager**'ı etkinleştirin
+1. [Releases](../../releases) sayfasından `bulkPluginManager-ojs3.4-3.5-<sürüm>.tar.gz` dosyasını indirin.
+2. OJS'te: Ayarlar > Web Sitesi > Eklentiler > Yeni Eklenti Yükle. Ya da paketi `plugins/generic/` klasörüne açın.
+3. Genel Eklentiler altından **Toplu Eklenti Yöneticisi**'ni etkinleştirin. Ardından satırındaki **Toplu Eklenti Yöneticisini Aç** bağlantısını kullanın.
+
+Sayfa ve stilleri bilerek eklentinin kök klasöründe durur. Böylece alt klasörlerden dosya kaybeden sunucularda da araç çalışır.
 
 ## Erişim
+
+Site yöneticileri ve dergi yöneticileri.
 
 ```
 https://siteniz.com/index.php/DERGI/bulkPluginManager
 ```
 
-Veya OJS kenar menüsündeki **Bulk Plugin Manager** bağlantısına tıklayın.
+## İsteğe bağlı yapılandırma
 
-> **Güncelleme uyarısı:** 1.12.2.0 öncesi sürümler, iki OJS hattı aynı sürüm numarasını taşıdığında yanlış hattın paketini seçebiliyordu; 1.12.4.0 öncesi sürümler ise `<compatibility>` bloğu olmayan bir release'te OJS 3.3 sitesine OJS 3.4/3.5 kodu kurabiliyordu. Lütfen 1.12.4.1 veya sonrasına güncelleyin.
-
-## Uyumluluk
-
-OJS 3.3.0.0 - 3.3.0.23
-
-## Diller
-
-Arayüz Türkçe ve İngilizce hazırdır. Başka bir dil kullanan OJS sitesinde eklentinin metinleri İngilizce görünür.
-
-## Güvenlik
-
-Durum değiştiren tüm işlemler geçerli bir OJS CSRF token'ı gerektirir. Eklentiyi
-hem **site yöneticileri** hem de **dergi yöneticileri** kullanabilir — editörlerin
-site admin hesabı olmadan eklenti yönetebilmesi bu eklentinin temel amacıdır.
-(Eklenti etkinleştirme dergiye özeldir; dergi yöneticisinin kurduğu bir eklenti
-başka dergilerde otomatik aktifleşmez.) Eklenti paketleri yalnızca güvenilir PKP
-Gallery / `ojs-services` GitHub adreslerinden HTTPS üzerinden indirilir ve her
-arşiv, çıkarımdan önce dizin-aşımı ("Zip Slip") girdilerine karşı denetlenir.
-Uzak kaynaklardan gelen XML, ağ erişimi ve dış varlıklar kapalı şekilde
-(XXE-güvenli) ayrıştırılır.
-
-> **Not:** GitHub release indirmeleri HTTPS ve katı host beyaz-listesi ile
-> korunur. Release dosyaları checksum yayınlamadığından `ojs-services`
-> indirmeleri için ek hash doğrulaması yapılmaz.
-
-## İsteğe Bağlı Yapılandırma
-
-Eklenti, `ojs-services` eklentilerini GitHub API üzerinden keşfeder; bu API
-anonim çağrılar için saatte 60 istekle sınırlıdır. Bunu saatte 5000'e çıkarmak
-için `config.inc.php` dosyasına bir kişisel erişim token'ı ekleyin:
+Paketler GitHub API ile bulunur: token olmadan saatte 60 istek; sonuçlar bir saat önbellekte tutulur. Sınırı artırmak ya da özel depolardaki eklentileri denetlemek için `config.inc.php` dosyasına bir token ekleyin:
 
 ```ini
 [bulk_plugin_manager]
 github_token = "ghp_your_token_here"
 ```
 
-Token'ın herhangi bir yetkiye ihtiyacı yoktur (yalnızca genel depolar). Ayar yoksa
-anonim erişim kullanılır ve limite ulaşılırsa önbellekteki depo listesi gösterilir.
+## Güvenlik
+
+- Tanı yalnız geçerli bir OJS CSRF token'ı taşıyan POST isteklerini kabul eder.
+- Eklenti kategorisi ve adı beyaz liste ve katı bir kalıpla denetlenir.
+- Paketler yalnız HTTPS üzerinden `github.com/ojs-services` adresinden indirilir.
+- Hedef klasörün dışına çıkabilecek arşiv girdileri reddedilir.
+
+## Uyumluluk
+
+OJS 3.4.0.x ve 3.5.0.x. PHP 8.0 ya da üstü.
 
 ## Lisans
 

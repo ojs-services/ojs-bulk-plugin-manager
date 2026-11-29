@@ -1,0 +1,285 @@
+<?php
+
+/**
+ * @file plugins/generic/bulkPluginManager/BulkPluginManagerHandler.php
+ *
+ * @class BulkPluginManagerHandler
+ * @brief Page and actions of Bulk Plugin Manager (OJS 3.4 / 3.5).
+ *
+ * index     — the page
+ * plugins   — installed plugins (JSON, read only)
+ * diagnose  — integrity diagnostic of one plugin (POST + CSRF, JSON);
+ *             writes only into scratch folders and removes them
+ */
+
+namespace APP\plugins\generic\bulkPluginManager;
+
+use APP\core\Application;
+use APP\handler\Handler;
+use APP\template\TemplateManager;
+use Illuminate\Support\Facades\DB;
+use PKP\core\Core;
+use PKP\security\authorization\ContextRequiredPolicy;
+use PKP\security\authorization\PolicySet;
+use PKP\security\authorization\RoleBasedHandlerOperationPolicy;
+use PKP\security\Role;
+use PKP\site\VersionCheck;
+use Throwable;
+
+class BulkPluginManagerHandler extends Handler
+{
+    /** Plugin categories that may be inspected */
+    public const CATEGORIES = ['generic', 'themes', 'blocks', 'importexport', 'reports', 'gateways', 'metadata', 'oaiMetadataFormats', 'paymethod', 'pubIds'];
+
+    public function __construct(private BulkPluginManagerPlugin $plugin)
+    {
+        parent::__construct();
+        // Site administrators and journal managers (the tool's purpose).
+        $this->addRoleAssignment(
+            [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER],
+            ['index', 'plugins', 'diagnose']
+        );
+    }
+
+    /**
+     * @copydoc PKPHandler::authorize()
+     */
+    public function authorize($request, &$args, $roleAssignments)
+    {
+        $this->addPolicy(new ContextRequiredPolicy($request));
+        $rolePolicy = new PolicySet(PolicySet::COMBINING_PERMIT_OVERRIDES);
+        foreach ($roleAssignments as $role => $operations) {
+            $rolePolicy->addPolicy(new RoleBasedHandlerOperationPolicy($request, $role, $operations));
+        }
+        $this->addPolicy($rolePolicy);
+        return parent::authorize($request, $args, $roleAssignments);
+    }
+
+    /**
+     * The page.
+     */
+    public function index($args, $request)
+    {
+        $this->_isBackendPage = true;
+        $this->setupTemplate($request);
+
+        $pluginDir = Core::getBaseDir() . '/' . $this->plugin->getPluginPath();
+        $selfCheck = (new BpmIntegrity())->verifyManifest($pluginDir);
+        $dispatcher = $request->getDispatcher();
+        $page = BulkPluginManagerPlugin::PAGE;
+
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->assign([
+            'pageTitle' => $this->plugin->getDisplayName(),
+            'pageWidth' => 'full',
+            'bpmVersion' => $this->pluginVersion(),
+            'bpmConfig' => json_encode([
+                'csrfToken' => $this->csrfToken($request),
+                'urls' => [
+                    'plugins' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'plugins'),
+                    'diagnose' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'diagnose'),
+                ],
+                'ojsVersion' => VersionCheck::getCurrentCodeVersion()->getVersionString(),
+                'php' => PHP_VERSION,
+                'selfCheck' => $selfCheck,
+                'locale' => substr((string) \PKP\facades\Locale::getLocale(), 0, 2),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+        ]);
+        // Styles go into the page head: the backend mounts the page content as a
+        // Vue app, which drops <style> elements inside it.
+        $css = @file_get_contents($pluginDir . '/bulkPluginManager.css');
+        if (is_string($css) && $css !== '') {
+            $templateMgr->addStyleSheet('bulkPluginManager', $css, ['inline' => true, 'contexts' => 'backend']);
+        }
+        // Template and styles sit in the plugin's root folder on purpose: some
+        // servers drop files from sub-folders when a package is uploaded.
+        $templateMgr->display('file:' . $pluginDir . '/bulkPluginManager.tpl');
+    }
+
+    /**
+     * Installed plugins (read only).
+     */
+    public function plugins($args, $request)
+    {
+        $list = [];
+        $rows = DB::table('versions')
+            ->where('current', 1)
+            ->where('product_type', 'like', 'plugins.%')
+            ->orderBy('product_type')->orderBy('product')
+            ->get(['product_type', 'product', 'major', 'minor', 'revision', 'build']);
+        foreach ($rows as $row) {
+            $category = substr($row->product_type, strlen('plugins.'));
+            if (!in_array($category, self::CATEGORIES, true) || !preg_match('/^[A-Za-z0-9]+$/', $row->product)) {
+                continue;
+            }
+            $dir = $this->pluginDir($category, $row->product);
+            $list[] = [
+                'category' => $category,
+                'product' => $row->product,
+                'folder' => basename($dir),
+                'version' => "{$row->major}.{$row->minor}.{$row->revision}.{$row->build}",
+                'dirExists' => is_dir($dir),
+                'hasVersionXml' => is_file($dir . '/version.xml'),
+                'hasClassFile' => $this->hasClassFile($dir),
+                'legacy33' => $this->isLegacy33($dir),
+            ];
+        }
+        $this->sendJson(['status' => 'ok', 'plugins' => $list]);
+    }
+
+    /**
+     * Integrity diagnostic of one installed plugin against its ojs-services package.
+     */
+    public function diagnose($args, $request)
+    {
+        if (!$request->isPost() || !$request->checkCSRF()) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid request.'], 403);
+        }
+        $category = (string) $request->getUserVar('category');
+        $product = (string) $request->getUserVar('product');
+        if (!in_array($category, self::CATEGORIES, true) || !preg_match('/^[A-Za-z0-9]+$/', $product)) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid plugin.'], 400);
+        }
+
+        @set_time_limit(300);
+        $integrity = new BpmIntegrity();
+        $tempBase = rtrim(sys_get_temp_dir(), '/\\');
+        $downloadDir = null;
+        // The response is sent only after the scratch folders are removed
+        // (exit would skip a finally block).
+        $response = null;
+        try {
+            $installed = DB::table('versions')
+                ->where('product_type', 'plugins.' . $category)->where('product', $product)->where('current', 1)
+                ->first(['major', 'minor', 'revision', 'build']);
+            $installedVersion = $installed ? "{$installed->major}.{$installed->minor}.{$installed->revision}.{$installed->build}" : null;
+
+            $releases = new BpmReleases($this->ojsLine());
+            $package = $releases->findPackage($product, $installedVersion);
+            if ($package === null) {
+                throw new \Exception('No ojs-services package for this plugin and OJS version was found. Plugins from private repositories can be checked only with a GitHub token ([bulk_plugin_manager] github_token in config.inc.php).');
+            }
+
+            $downloadDir = $integrity->makeScratch($tempBase, 'bpm_diag_d_');
+            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+
+            // Copy stages: system temp, and a folder on the same file system as
+            // plugins/ (OJS's cache folder) — never plugins/ itself.
+            $copyBases = [
+                'system temp' => $tempBase,
+                'OJS cache folder' => Core::getBaseDir() . '/cache',
+            ];
+            $installedDir = $this->pluginDir($category, $product);
+            $result = $integrity->diagnose($archive, $tempBase, $copyBases, $installedDir);
+
+            $response = [
+                'status' => 'ok',
+                'plugin' => ['category' => $category, 'product' => $product, 'installedVersion' => $installedVersion],
+                'package' => $package + ['sha256' => hash_file('sha256', $archive), 'bytes' => filesize($archive)],
+                'server' => [
+                    'ojs' => VersionCheck::getCurrentCodeVersion()->getVersionString(),
+                    'php' => PHP_VERSION,
+                    'os' => PHP_OS_FAMILY,
+                    'software' => (string) ($_SERVER['SERVER_SOFTWARE'] ?? ''),
+                ],
+            ] + $result;
+        } catch (Throwable $e) {
+            error_log('BulkPluginManager diagnose ' . $category . '/' . $product . ': ' . $e->getMessage());
+            $response = ['status' => 'error', 'message' => $e->getMessage()];
+        } finally {
+            if ($downloadDir !== null) {
+                $integrity->removeTree($downloadDir);
+            }
+        }
+        $this->sendJson($response);
+    }
+
+    /** @var array<string,array<string,string>> category => application name => folder */
+    private array $folderMap = [];
+
+    /**
+     * Folder of an installed plugin. Usually plugins/<category>/<product>, but
+     * a few core plugins live in a differently named folder (counterReport in
+     * plugins/reports/counter), so version.xml application names are used.
+     */
+    private function pluginDir(string $category, string $product): string
+    {
+        $root = Core::getBaseDir() . '/plugins/' . $category;
+        if (!isset($this->folderMap[$category])) {
+            $this->folderMap[$category] = [];
+            foreach (glob($root . '/*/version.xml') ?: [] as $xml) {
+                if (preg_match('#<application>\s*([A-Za-z0-9]+)\s*</application>#', (string) @file_get_contents($xml), $m)) {
+                    $this->folderMap[$category][$m[1]] = basename(dirname($xml));
+                }
+            }
+        }
+        return $root . '/' . ($this->folderMap[$category][$product] ?? $product);
+    }
+
+    /**
+     * Does the folder hold the plugin's class file? With a <class> in
+     * version.xml that file must exist; otherwise any plugin class file.
+     */
+    private function hasClassFile(string $dir): bool
+    {
+        $xml = $dir . '/version.xml';
+        if (is_file($xml) && preg_match('#<class>\s*([A-Za-z0-9_]+)\s*</class>#', (string) file_get_contents($xml), $m)) {
+            return is_file($dir . '/' . $m[1] . '.php');
+        }
+        return is_file($dir . '/index.php') || (bool) $this->namespacedPluginFiles($dir);
+    }
+
+    /**
+     * OJS 3.3 plugin (.inc.php classes only): cannot load on OJS 3.4 / 3.5.
+     */
+    private function isLegacy33(string $dir): bool
+    {
+        return (bool) glob($dir . '/*.inc.php') && !$this->namespacedPluginFiles($dir);
+    }
+
+    /**
+     * Plugin class files of OJS 3.4 / 3.5 (*Plugin*.php, not *.inc.php).
+     *
+     * @return string[]
+     */
+    private function namespacedPluginFiles(string $dir): array
+    {
+        return array_values(array_filter(glob($dir . '/*Plugin*.php') ?: [], fn ($f) => !str_ends_with($f, '.inc.php')));
+    }
+
+    private function ojsLine(): string
+    {
+        $v = VersionCheck::getCurrentCodeVersion();
+        return $v->getMajor() . '.' . $v->getMinor();
+    }
+
+    private function pluginVersion(): string
+    {
+        $xml = Core::getBaseDir() . '/' . $this->plugin->getPluginPath() . '/version.xml';
+        return is_file($xml) && preg_match('#<release>([^<]+)</release>#', (string) file_get_contents($xml), $m) ? $m[1] : '';
+    }
+
+    /**
+     * CSRF token: OJS 3.5 session token(), OJS 3.4 getCSRFToken().
+     */
+    private function csrfToken($request): string
+    {
+        $session = $request->getSession();
+        return method_exists($session, 'token') ? (string) $session->token() : (string) $session->getCSRFToken();
+    }
+
+    /**
+     * Send a JSON response and stop; anything printed earlier is discarded.
+     */
+    private function sendJson(array $data, int $status = 200): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
