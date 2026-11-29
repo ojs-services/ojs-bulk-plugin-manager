@@ -13,6 +13,8 @@
  * catalog   — ojs-services plugins with the package for this OJS line (JSON, read only)
  * install   — install or update one ojs-services plugin (POST + CSRF, JSON);
  *             see BpmInstaller for the order of work and the undo
+ * repair    — rewrite an installed plugin's files with its installed version
+ *             (site administrators only; POST + CSRF, JSON)
  */
 
 namespace APP\plugins\generic\bulkPluginManager;
@@ -42,6 +44,8 @@ class BulkPluginManagerHandler extends Handler
             [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER],
             ['index', 'plugins', 'diagnose', 'catalog', 'install']
         );
+        // Repair rewrites a plugin folder used by every journal: site administrators only.
+        $this->addRoleAssignment([Role::ROLE_ID_SITE_ADMIN], ['repair']);
     }
 
     /**
@@ -83,11 +87,13 @@ class BulkPluginManagerHandler extends Handler
                     'diagnose' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'diagnose'),
                     'catalog' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'catalog'),
                     'install' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'install'),
+                    'repair' => $dispatcher->url($request, Application::ROUTE_PAGE, null, $page, 'repair'),
                 ],
                 'ojsVersion' => VersionCheck::getCurrentCodeVersion()->getVersionString(),
                 'php' => PHP_VERSION,
                 'selfCheck' => $selfCheck,
                 'locale' => substr((string) \PKP\facades\Locale::getLocale(), 0, 2),
+                'isSiteAdmin' => (bool) \PKP\security\Validation::isSiteAdmin(),
             ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
         ]);
         // Styles go into the page head: the backend mounts the page content as a
@@ -201,6 +207,53 @@ class BulkPluginManagerHandler extends Handler
 
     /** @var array<string,array<string,string>> category => application name => folder */
     private array $folderMap = [];
+
+    /**
+     * Repair: write the installed version's package over an installed plugin
+     * (missing or damaged files), in place, with the same backup, check and
+     * undo as an update. Site administrators only.
+     */
+    public function repair($args, $request)
+    {
+        if (!$request->isPost() || !$request->checkCSRF()) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid request.'], 403);
+        }
+        $category = (string) $request->getUserVar('category');
+        $product = (string) $request->getUserVar('product');
+        if (!in_array($category, self::CATEGORIES, true) || !preg_match('/^[A-Za-z0-9]+$/', $product)) {
+            $this->sendJson(['status' => 'error', 'message' => 'Invalid plugin.'], 400);
+        }
+
+        @set_time_limit(300);
+        $integrity = new BpmIntegrity();
+        $downloadDir = null;
+        try {
+            $installed = DB::table('versions')
+                ->where('product_type', 'plugins.' . $category)->where('product', $product)->where('current', 1)
+                ->first(['major', 'minor', 'revision', 'build']);
+            if (!$installed) {
+                throw new \Exception('OJS has no version record for this plugin, so there is nothing to repair. Nothing was changed.');
+            }
+            $installedVersion = "{$installed->major}.{$installed->minor}.{$installed->revision}.{$installed->build}";
+            $releases = new BpmReleases($this->ojsLine());
+            $package = $releases->findPackage($product, $installedVersion);
+            if ($package === null || !$package['sameAsInstalled']) {
+                throw new \Exception('No ojs-services package of the installed version (' . $installedVersion . ') was found, so the plugin cannot be repaired here. Nothing was changed.');
+            }
+            $downloadDir = $integrity->makeScratch(rtrim(sys_get_temp_dir(), '/\\'), 'bpm_rep_d_');
+            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+            $response = (new BpmInstaller($integrity))->install($archive, $product, true)
+                + ['package' => ['asset' => $package['asset'], 'repo' => $package['repo'], 'tag' => $package['tag'], 'sha256' => hash_file('sha256', $archive)]];
+        } catch (Throwable $e) {
+            error_log('BulkPluginManager repair ' . $category . '/' . $product . ': ' . $e->getMessage());
+            $response = ['status' => 'error', 'message' => $e->getMessage(), 'stages' => []];
+        } finally {
+            if ($downloadDir !== null) {
+                $integrity->removeTree($downloadDir);
+            }
+        }
+        $this->sendJson($response);
+    }
 
     /**
      * ojs-services plugins: newest package for this OJS line and the installed

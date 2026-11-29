@@ -3,6 +3,11 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.2.0.0 — 2026-11-29 — OJS 3.4–3.5
+- Update writes the new files in place instead of removing the plugin folder first; files that the new package no longer has are deleted only after every new file is in place and checked. OJS's own copy routine is not used.
+- Repair (site administrators only): rewrites an installed plugin's missing or damaged files from the package of the installed version, with the same backup, file-by-file check and automatic restore. The version record does not change.
+- When files still cannot be written after the second try, the message lists them and says that the server may be blocking writes to the `plugins/` folder.
+
 ## 2.1.0.0 — 2026-11-29 — OJS 3.4–3.5
 - Install and update ojs-services plugins from a list (loaded on request; the package built for this OJS version, newest first).
 - Every install or update is checked file by file: the package is extracted and checked, the new files are copied one by one with every copy checked, and missing files are copied once more. A file that is still missing stops the install.

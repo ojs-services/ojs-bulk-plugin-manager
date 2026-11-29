@@ -1,6 +1,6 @@
 # Bulk Plugin Manager for OJS 3.4 / 3.5
 
-![Version](https://img.shields.io/badge/version-2.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.2.0-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/license-GPL--3.0-orange)
 
@@ -24,11 +24,13 @@ Installs and updates ojs-services plugins with a file-by-file integrity check, a
   1. extract the package and check it against its own file list;
   2. check `version.xml` (plugin name, category, folder name) and that the package is built for this OJS version;
   3. back up the current version (ZIP) and its database version record;
-  4. copy the new files one by one, check every copy and copy missing files once more;
+  4. write the new files in place, one by one (the folder is not removed first), check every copy and copy missing files once more; then delete files that the new package no longer has;
   5. run OJS's own installation or upgrade step;
   6. load the plugin in a separate PHP process.
 
-  If a file is still missing, OJS's step fails or the plugin does not load, the previous version and its version record are restored automatically. Installing the same version again, a plugin whose folder is missing and a folder without a version record are refused (that is a repair). Bulk Plugin Manager does not replace itself.
+  If a file is still missing, OJS's step fails or the plugin does not load, the previous version and its version record are restored automatically. OJS's own copy routine (`copyDir`) is not used. Installing the same version again is refused for Update; use Repair.
+- **Repair (site administrators only):** rewrites an installed plugin's missing or damaged files from the package of the installed version, in place, with the same backup, check and automatic restore. The version record stays the same. If files still cannot be written after the second try, the message lists them: the server may be blocking writes to the `plugins/` folder.
+- Bulk Plugin Manager does not replace itself.
 - **Self-check:** the package contains `manifest.json`, which lists every file with its size and SHA-256. When the page opens, the plugin checks its own files against it. If the server dropped files during the upload, the page says which ones.
 
 ## Why

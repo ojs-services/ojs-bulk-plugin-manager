@@ -1,6 +1,6 @@
 # OJS 3.4 / 3.5 Toplu Eklenti Yöneticisi
 
-![Version](https://img.shields.io/badge/versiyon-2.1.0-blue)
+![Version](https://img.shields.io/badge/versiyon-2.2.0-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/lisans-GPL--3.0-orange)
 
@@ -24,11 +24,13 @@ ojs-services eklentilerini dosya dosya bütünlük denetimiyle kurar ve güncell
   1. paketi açar ve kendi dosya listesiyle denetler;
   2. `version.xml`'i (eklenti adı, kategori, klasör adı) ve paketin bu OJS sürümü için yapıldığını denetler;
   3. mevcut sürümü (ZIP) ve veritabanındaki sürüm kaydını yedekler;
-  4. yeni dosyaları tek tek kopyalar, her kopyayı denetler, eksikleri bir kez daha kopyalar;
+  4. yeni dosyaları yerinde, tek tek yazar (klasör önce silinmez), her kopyayı denetler, eksikleri bir kez daha kopyalar; sonra yeni pakette olmayan eski dosyaları siler;
   5. OJS'in kendi kurulum ya da güncelleme adımını çalıştırır;
   6. eklentiyi ayrı bir PHP sürecinde yükler.
 
-  Hâlâ eksik dosya varsa, OJS'in adımı başarısız olursa ya da eklenti yüklenemezse önceki sürüm ve sürüm kaydı kendiliğinden geri gelir. Aynı sürümü yeniden kurma, klasörü kaybolmuş eklenti ve sürüm kaydı olmayan klasör reddedilir (bunlar onarımdır). Toplu Eklenti Yöneticisi kendini değiştirmez.
+  Hâlâ eksik dosya varsa, OJS'in adımı başarısız olursa ya da eklenti yüklenemezse önceki sürüm ve sürüm kaydı kendiliğinden geri gelir. OJS'in kendi kopyalama yolu (`copyDir`) kullanılmaz. Aynı sürümü "Güncelle" ile yeniden kurma reddedilir; bunun için "Onar" kullanılır.
+- **Onarım (yalnız site yöneticileri):** Kurulu bir eklentinin eksik ya da bozuk dosyalarını kurulu sürümün paketinden, yerinde, aynı yedek, denetim ve otomatik geri almayla yeniden yazar. Sürüm kaydı değişmez. İkinci denemeden sonra da yazılamayan dosya kalırsa mesaj bunları listeler: sunucu `plugins/` klasörüne yazmayı engelliyor olabilir.
+- Toplu Eklenti Yöneticisi kendini değiştirmez.
 - **Kendini denetleme:** Paketteki `manifest.json`, her dosyayı boyutu ve SHA-256 değeriyle listeler. Sayfa açılınca eklenti kendi dosyalarını buna göre denetler. Sunucu yüklemede dosya kaybettiyse hangilerinin eksik olduğunu söyler.
 
 ## Neden

@@ -4,20 +4,24 @@
  * @file plugins/generic/bulkPluginManager/BpmInstaller.php
  *
  * @class BpmInstaller
- * @brief Installs or updates a plugin from a package, with an integrity check.
+ * @brief Installs, updates or repairs a plugin from a package, with an
+ *        integrity check.
  *
  * Order of work — nothing on disk or in the database changes before step 6:
  *  1. extract the package into a scratch folder and compare it with the
  *     archive's file list (A);
  *  2. validate version.xml: product, category, folder name, OJS line;
- *  3. decide: new install, or update to a higher version (same version,
- *     a missing folder or a folder without a version record = repair, which
- *     this class refuses);
+ *  3. decide: new install, update to a higher version, or (repair mode) the
+ *     installed version again;
  *  4. check that OJS starts in a separate PHP process (smoke-test baseline);
  *  5. keep a copy of the versions rows and a ZIP backup of the current folder;
- *  6. replace the folder, copying file by file with every copy checked (B),
- *     copy missing files once more (C); still incomplete = undo;
- *  7. run OJS's own install / upgrade step and record the version;
+ *  6. write the files in place, file by file, every copy checked (B), copy
+ *     missing files once more (C); still incomplete = undo. The folder is not
+ *     removed first; files the new package no longer has are deleted only
+ *     after every new file is in place. OJS's copyDir / rmtree are not used:
+ *     some servers lose files on that path;
+ *  7. run OJS's own install / upgrade step and record the version (not in
+ *     repair mode: the version stays the same);
  *  8. load the plugin in a separate PHP process; failure = undo.
  * Any error after step 6 started restores the previous folder from the ZIP
  * backup and the versions rows exactly as they were.
@@ -56,7 +60,7 @@ class BpmInstaller
      *
      * @return array{status: string, message: string, stages: array, ...}
      */
-    public function install(string $archive, ?string $expectedProduct = null): array
+    public function install(string $archive, ?string $expectedProduct = null, bool $repair = false): array
     {
         $tempBase = rtrim(sys_get_temp_dir(), '/\\');
         $scratch = null;
@@ -83,23 +87,28 @@ class BpmInstaller
             $info = ['category' => $category, 'product' => $product, 'version' => $version->getVersionString()];
             $this->assertLine($source);
 
-            // 3. new install or update
+            // 3. new install, update or repair
             $dest = Core::getBaseDir() . '/plugins/' . $category . '/' . $product;
             $installed = $this->currentVersion($version->getProductType(), $product);
             $info['installedVersion'] = $installed?->getVersionString();
             $isNew = $installed === null;
-            if ($isNew && is_dir($dest)) {
-                throw new BpmInstallException('A folder for this plugin exists but OJS has no version record for it. Replacing it is a repair, which this version does not do. Nothing was changed.');
-            }
-            if (!$isNew && !is_dir($dest)) {
-                throw new BpmInstallException('OJS has a version record for this plugin but its folder is missing. Reinstalling it is a repair, which this version does not do. Nothing was changed.');
-            }
-            if (!$isNew && $installed->compare($version) >= 0) {
+            if ($repair) {
+                if ($isNew) {
+                    throw new BpmInstallException('OJS has no version record for this plugin, so there is nothing to repair. Nothing was changed.');
+                }
+                if ($installed->compare($version) !== 0) {
+                    throw new BpmInstallException('A repair uses the installed version (' . $installed->getVersionString() . '); the package is ' . $version->getVersionString() . '. Nothing was changed.');
+                }
+            } elseif ($isNew && is_dir($dest)) {
+                throw new BpmInstallException('A folder for this plugin exists but OJS has no version record for it. Nothing was changed.');
+            } elseif (!$isNew && !is_dir($dest)) {
+                throw new BpmInstallException('OJS has a version record for this plugin but its folder is missing. Use Repair (site administrators). Nothing was changed.');
+            } elseif (!$isNew && $installed->compare($version) >= 0) {
                 throw new BpmInstallException($installed->compare($version) === 0
-                    ? 'This version is already installed. Nothing was changed.'
+                    ? 'This version is already installed. To rewrite its files, use Repair (site administrators). Nothing was changed.'
                     : 'A newer version (' . $installed->getVersionString() . ') is installed. Nothing was changed.');
             }
-            $info['action'] = $isNew ? 'install' : 'update';
+            $info['action'] = $repair ? 'repair' : ($isNew ? 'install' : 'update');
 
             // 4. smoke-test baseline (before anything changes)
             $cliPhp = $this->findCliPhp($scratch);
@@ -107,7 +116,7 @@ class BpmInstaller
             // 5. state needed to undo
             $versionRows = $this->captureVersionRows($version->getProductType(), $product);
             $backupZip = null;
-            if (!$isNew) {
+            if (is_dir($dest)) {
                 if (!class_exists(ZipArchive::class)) {
                     throw new BpmInstallException('The PHP zip extension is needed to back up the current version. Nothing was changed.');
                 }
@@ -118,14 +127,9 @@ class BpmInstaller
                 $info['backup'] = basename($backupZip);
             }
 
-            // 6. replace the folder, every copy checked; retry missing files once
+            // 6. write the files in place (the folder is not removed first),
+            //    every copy checked; retry missing files once
             $undo = ['productType' => $version->getProductType(), 'product' => $product, 'dest' => $dest, 'zip' => $backupZip, 'rows' => $versionRows];
-            if (is_dir($dest)) {
-                $this->integrity->removeTree($dest);
-                if (is_dir($dest)) {
-                    throw new BpmInstallException('The current plugin folder could not be removed.');
-                }
-            }
             $failed = $this->integrity->copyTree($source, $dest, $expected);
             $copied = $this->integrity->compare($dest, $expected);
             $stages[] = ['id' => 'B', 'step' => 'copy', 'location' => 'plugins/' . $category . '/' . $product, 'copyFailures' => count($failed)] + $copied;
@@ -134,11 +138,18 @@ class BpmInstaller
             $final = $this->integrity->compare($dest, $expected);
             $stages[] = ['id' => 'C', 'step' => 'retry', 'location' => 'plugins/' . $category . '/' . $product, 'retried' => count($retryPaths), 'copyFailures' => count($stillFailed)] + $final;
             if (!$final['ok']) {
-                throw new BpmInstallException(count($final['missing']) . ' file(s) could not be written to the plugin folder, even on a second try');
+                $bad = array_merge($final['missing'], array_column($final['sizeMismatch'], 'path'));
+                throw new BpmInstallException(count($bad) . ' file(s) could not be written to the plugin folder, even on a second try ('
+                    . implode(', ', array_slice($bad, 0, 10)) . (count($bad) > 10 ? ', …' : '')
+                    . '). The server may be blocking writes to the plugins/ folder');
             }
+            // files of the previous version that the new package no longer has
+            $info['removedOldFiles'] = $this->removeStaleFiles($dest, $expected);
 
             // 7. OJS's own install / upgrade step, then the version record
-            $this->registerVersion($version, $isNew, $dest);
+            if (!$repair) {
+                $this->registerVersion($version, $isNew, $dest);
+            }
 
             // 8. the plugin must load in a separate process
             if ($cliPhp !== '') {
@@ -154,7 +165,8 @@ class BpmInstaller
             }
 
             $undo = null;
-            return ['status' => 'ok', 'message' => ($isNew ? 'Installed ' : 'Updated to ') . $version->getVersionString() . '.', 'stages' => $stages] + $info;
+            $done = $repair ? 'Repaired ' : ($isNew ? 'Installed ' : 'Updated to ');
+            return ['status' => 'ok', 'message' => $done . $version->getVersionString() . '.', 'stages' => $stages] + $info;
         } catch (Throwable $e) {
             $message = $e->getMessage();
             if ($undo !== null) {
@@ -176,6 +188,36 @@ class BpmInstaller
                 $this->integrity->removeTree($scratch);
             }
         }
+    }
+
+    /**
+     * Delete files that are not in the new package, then folders left empty.
+     *
+     * @param array<string,int> $expected
+     */
+    private function removeStaleFiles(string $dest, array $expected): int
+    {
+        $removed = 0;
+        foreach ($this->integrity->listFiles($dest) as $rel) {
+            if (!array_key_exists($rel, $expected) && @unlink($dest . '/' . $rel)) {
+                $removed++;
+            }
+        }
+        $dirs = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dest, \RecursiveDirectoryIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $item) {
+            if ($item->isDir()) {
+                $dirs[] = $item->getPathname();
+            }
+        }
+        unset($iterator);
+        foreach ($dirs as $dir) {
+            @rmdir($dir); // succeeds only when the folder is empty
+        }
+        return $removed;
     }
 
     /**

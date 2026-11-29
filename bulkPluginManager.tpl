@@ -68,7 +68,9 @@
 			installNow: 'Install', updateNow: 'Update', upToDate: 'up to date', notInstalled: 'not installed', selfNote: 'update it from the OJS plugin page',
 			confirmInstall: 'Install {p} {v}?', confirmUpdate: 'Update {p} from {from} to {v}? The current version is backed up first and restored automatically if anything fails.',
 			installing: 'Working…', instOk: 'Done', instFail: 'Not completed',
-			backup: 'Backup', smoke: 'Load test', smoke_passed: 'passed', smoke_failed: 'failed', smoke_skipped: 'skipped (no command-line PHP on this server; logged)'
+			backup: 'Backup', smoke: 'Load test', smoke_passed: 'passed', smoke_failed: 'failed', smoke_skipped: 'skipped (no command-line PHP on this server; logged)',
+			repair: 'Repair', removedOld: 'Old files removed',
+			confirmRepair: 'Repair {p} {v}? Its files are rewritten from the package of the installed version. The current folder is backed up first and restored automatically if anything fails.'
 		},
 		tr: {
 			title: 'Toplu Eklenti Yöneticisi', version: 'Sürüm',
@@ -99,7 +101,9 @@
 			installNow: 'Kur', updateNow: 'Güncelle', upToDate: 'güncel', notInstalled: 'kurulu değil', selfNote: 'OJS eklenti sayfasından güncelleyin',
 			confirmInstall: '{p} {v} kurulsun mu?', confirmUpdate: '{p}, {from} sürümünden {v} sürümüne güncellensin mi? Mevcut sürüm önce yedeklenir; bir şey ters giderse kendiliğinden geri gelir.',
 			installing: 'Çalışıyor…', instOk: 'Tamamlandı', instFail: 'Tamamlanmadı',
-			backup: 'Yedek', smoke: 'Yükleme testi', smoke_passed: 'geçti', smoke_failed: 'başarısız', smoke_skipped: 'atlandı (bu sunucuda komut satırı PHP yok; günlüğe yazıldı)'
+			backup: 'Yedek', smoke: 'Yükleme testi', smoke_passed: 'geçti', smoke_failed: 'başarısız', smoke_skipped: 'atlandı (bu sunucuda komut satırı PHP yok; günlüğe yazıldı)',
+			repair: 'Onar', removedOld: 'Silinen eski dosya',
+			confirmRepair: '{p} {v} onarılsın mı? Dosyaları, kurulu sürümün paketinden yeniden yazılır. Mevcut klasör önce yedeklenir; bir şey ters giderse kendiliğinden geri gelir.'
 		}
 	};
 	var lang = (function () { try { var s = localStorage.getItem('bpmLang'); if (s === 'en' || s === 'tr') return s; } catch (e) {} return C.locale === 'tr' ? 'tr' : 'en'; })();
@@ -145,7 +149,9 @@
 			var st = folderState(p);
 			h += '<tr><td>' + esc(p.product) + '</td><td>' + esc(p.category) + '</td><td>' + esc(p.version) + '</td>'
 				+ '<td><span class="bpm-tag ' + st[0] + '">' + esc(st[1]) + '</span></td>'
-				+ '<td><button type="button" class="bpm-btn" data-cat="' + esc(p.category) + '" data-prod="' + esc(p.product) + '">' + esc(t('diagnose')) + '</button></td></tr>';
+				+ '<td><button type="button" class="bpm-btn" data-cat="' + esc(p.category) + '" data-prod="' + esc(p.product) + '">' + esc(t('diagnose')) + '</button>'
+				+ (C.isSiteAdmin ? ' <button type="button" class="bpm-btn bpm-secondary" data-repair-cat="' + esc(p.category) + '" data-repair-prod="' + esc(p.product) + '" data-repair-ver="' + esc(p.version) + '">' + esc(t('repair')) + '</button>' : '')
+				+ '</td></tr>';
 		});
 		$('bpmPlugins').innerHTML = h + '</tbody>';
 	}
@@ -244,6 +250,7 @@
 		if (r['package']) meta += '<dt>' + esc(t('package')) + '</dt><dd>' + esc(r['package'].asset) + '</dd><dt>SHA-256</dt><dd>' + esc(r['package'].sha256) + '</dd>';
 		if (r.installedVersion) meta += '<dt>' + esc(t('installed')) + '</dt><dd>' + esc(r.installedVersion) + '</dd>';
 		if (r.backup) meta += '<dt>' + esc(t('backup')) + '</dt><dd>' + esc(r.backup) + '</dd>';
+		if (r.removedOldFiles) meta += '<dt>' + esc(t('removedOld')) + '</dt><dd>' + esc(r.removedOldFiles) + '</dd>';
 		if (r.smokeTest) meta += '<dt>' + esc(t('smoke')) + '</dt><dd>' + esc(t('smoke_' + r.smokeTest)) + '</dd>';
 		if (meta) h += '<dl class="bpm-meta">' + meta + '</dl>';
 		h += stagesHtml(r.stages || []);
@@ -326,6 +333,24 @@
 				renderInstall(d);
 				loadPlugins();
 				loadCatalog();
+				$('bpmInstallResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+			});
+			return;
+		}
+		var rb = e.target.closest('#bpmPlugins button[data-repair-prod]');
+		if (rb) {
+			var rprod = rb.getAttribute('data-repair-prod');
+			if (!window.confirm(t('confirmRepair', { p: rprod, v: rb.getAttribute('data-repair-ver') }))) return;
+			var rbuttons = document.querySelectorAll('#bpmCatalog button[data-repo], #bpmPlugins button, #bpmLoadCatalog');
+			rbuttons.forEach(function (x) { x.disabled = true; });
+			rb.textContent = t('installing');
+			renderInstall(null);
+			var rbody = 'csrfToken=' + encodeURIComponent(C.csrfToken) + '&category=' + encodeURIComponent(rb.getAttribute('data-repair-cat')) + '&product=' + encodeURIComponent(rprod);
+			request('POST', C.urls.repair, rbody, function (d) {
+				lastInstall = d;
+				rbuttons.forEach(function (x) { x.disabled = false; });
+				renderInstall(d);
+				loadPlugins();
 				$('bpmInstallResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
 			});
 			return;
