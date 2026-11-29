@@ -100,6 +100,8 @@ class BpmReleases
                     'url' => (string) ($asset['browser_download_url'] ?? ''),
                     'version' => $m[4],
                     'product' => $m[1],
+                    // OJS line from the package name: "3.4–3.5" or "3.5"
+                    'line' => !empty($m[3]) ? $m[2] . '–' . $m[3] : $m[2],
                 ];
             }
         }

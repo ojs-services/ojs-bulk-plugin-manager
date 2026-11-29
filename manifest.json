@@ -1,39 +1,39 @@
 {
  "files": {
   "BpmInstaller.php": {
-   "sha256": "4884028970a715aa50edbc21b207d9fa9c2aaedd85877882401a15dcfa15b7d4",
-   "size": 24870
+   "sha256": "157cb31900060e90f7466bca0cdf87a45d202f0d544615c7c5b98d345e137a38",
+   "size": 25864
   },
   "BpmIntegrity.php": {
    "sha256": "4ca5487b8783c6e8e709b97cea5dcd509b2dde39941b99e04a2283c139968700",
    "size": 10988
   },
   "BpmReleases.php": {
-   "sha256": "e2da7f5b121a13b3474e70866e0dec424ebee69405873007bf6e02fa15fa8d3d",
-   "size": 9418
+   "sha256": "6a17787f22258776a14bd11cf49361c9ba4b138eef9fab255f4ef6f94095ede3",
+   "size": 9571
   },
   "BulkPluginManagerHandler.php": {
-   "sha256": "23eb56ebcabb0df337c50edcc02433ccd803d270c8769f73831af7d88ed23916",
-   "size": 19738
+   "sha256": "e63ff5e9ba89f4432007aa21b9f3aeb7b326ffbddf3b2044269efbb91ffaaba7",
+   "size": 19782
   },
   "BulkPluginManagerPlugin.php": {
    "sha256": "529cf5ba966764e43478795ce41fa20150ec39c2857eb04d84ca9c731d227c99",
    "size": 4178
   },
   "CHANGELOG.md": {
-   "sha256": "ab91255d0a109a7edc9d8585874c0dbd5056d40eca641076664f5b8373dc6bf8",
-   "size": 7846
+   "sha256": "4d9a5b6143152cbc9db86d4a6b3fdd0f605bf661e64f2ac7f2aa919c255ddb95",
+   "size": 8423
   },
   "LICENSE": {
    "sha256": "4546c19072d5d5387f5466255667cdc76cfaa121ded6297693f01b19f639ae12",
    "size": 715
   },
   "README.md": {
-   "sha256": "908102e52795646dc615d85098af6d029151c7b0aee698fca880c4f3c022d0f5",
+   "sha256": "53fe36a8883206eef20290a5bfa2dd029c8bdb754479bd47ea82c36814cb293f",
    "size": 4700
   },
   "README_TR.md": {
-   "sha256": "bf3b09d1fbfb5d1655c8eefeb25a91b1f14e6f903a795222e565a4b23471831c",
+   "sha256": "08b809e85949a1da2a28f37c20126906e2526b6f8241562e89b6e13e7dfb8150",
    "size": 4943
   },
   "bulkPluginManager.css": {
@@ -41,8 +41,8 @@
    "size": 3160
   },
   "bulkPluginManager.tpl": {
-   "sha256": "df19289c353878b59f172da67edf210d6d38471594b2be9484e049dc4a550469",
-   "size": 26837
+   "sha256": "a8f6443a905482a8e00dffd7ec89131cd01d2294b80b666e0d6ca41f690735b3",
+   "size": 27410
   },
   "locale/en/locale.po": {
    "sha256": "cf69d7f4c1795c0d491cf4245335cd5c255d24a7bb19f980807477c571b7ae04",
@@ -53,10 +53,10 @@
    "size": 584
   },
   "version.xml": {
-   "sha256": "4501db046157900b33df8f31cd1489c4dfcee8b998f45d3fb62f640be7b2d967",
+   "sha256": "bd2f4f22e80914efe4c838dd0a193304c54c1b7a6a81bb69e79e2f340d796e28",
    "size": 434
   }
  },
  "product": "bulkPluginManager",
- "version": "2.2.0.0"
+ "version": "2.2.1.0"
 }

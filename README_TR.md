@@ -1,6 +1,6 @@
 # OJS 3.4 / 3.5 Toplu Eklenti Yöneticisi
 
-![Version](https://img.shields.io/badge/versiyon-2.2.0-blue)
+![Version](https://img.shields.io/badge/versiyon-2.2.1-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/lisans-GPL--3.0-orange)
 

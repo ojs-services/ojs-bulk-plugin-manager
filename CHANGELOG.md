@@ -3,6 +3,11 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.2.1.0 — 2026-11-29 — OJS 3.4–3.5
+- Update to a version that already has a database version record (a site that went back to an older version): that record becomes the current one instead of a duplicate record being inserted. Undo restores the previous current record.
+- The Repair button is shown only for plugins that have an ojs-services package (for site administrators the list is loaded when the page opens); other plugins are still refused on the server.
+- The plugin list shows the OJS line of each package next to its version (e.g. "2.0.1.0 · 3.4–3.5").
+
 ## 2.2.0.0 — 2026-11-29 — OJS 3.4–3.5
 - Update writes the new files in place instead of removing the plugin folder first; files that the new package no longer has are deleted only after every new file is in place and checked. OJS's own copy routine is not used.
 - Repair (site administrators only): rewrites an installed plugin's missing or damaged files from the package of the installed version, with the same backup, file-by-file check and automatic restore. The version record does not change.

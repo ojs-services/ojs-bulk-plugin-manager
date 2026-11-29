@@ -150,7 +150,7 @@
 			h += '<tr><td>' + esc(p.product) + '</td><td>' + esc(p.category) + '</td><td>' + esc(p.version) + '</td>'
 				+ '<td><span class="bpm-tag ' + st[0] + '">' + esc(st[1]) + '</span></td>'
 				+ '<td><button type="button" class="bpm-btn" data-cat="' + esc(p.category) + '" data-prod="' + esc(p.product) + '">' + esc(t('diagnose')) + '</button>'
-				+ (C.isSiteAdmin ? ' <button type="button" class="bpm-btn bpm-secondary" data-repair-cat="' + esc(p.category) + '" data-repair-prod="' + esc(p.product) + '" data-repair-ver="' + esc(p.version) + '">' + esc(t('repair')) + '</button>' : '')
+				+ (C.isSiteAdmin && inCatalog(p.product) ? ' <button type="button" class="bpm-btn bpm-secondary" data-repair-cat="' + esc(p.category) + '" data-repair-prod="' + esc(p.product) + '" data-repair-ver="' + esc(p.version) + '">' + esc(t('repair')) + '</button>' : '')
 				+ '</td></tr>';
 		});
 		$('bpmPlugins').innerHTML = h + '</tbody>';
@@ -236,7 +236,7 @@
 			if (p['protected']) act = '<small>' + esc(t('selfNote')) + '</small>';
 			else if (p.state === 'current') act = '<span class="bpm-tag ok">' + esc(t('upToDate')) + '</span>';
 			else act = '<button type="button" class="bpm-btn" data-repo="' + esc(p.repo) + '" data-product="' + esc(p.product) + '" data-version="' + esc(p.available) + '" data-from="' + esc(p.installed || '') + '">' + esc(t(p.state === 'update' ? 'updateNow' : 'installNow')) + '</button>';
-			h += '<tr><td>' + esc(p.product) + (p.description ? '<br><small>' + esc(p.description) + '</small>' : '') + '</td><td>' + esc(p.repo) + '</td><td>' + esc(p.installed || t('notInstalled')) + '</td><td>' + esc(p.available) + '</td><td>' + act + '</td></tr>';
+			h += '<tr><td>' + esc(p.product) + (p.description ? '<br><small>' + esc(p.description) + '</small>' : '') + '</td><td>' + esc(p.repo) + '</td><td>' + esc(p.installed || t('notInstalled')) + '</td><td>' + esc(p.available) + (p.line ? ' · ' + esc(p.line) : '') + '</td><td>' + act + '</td></tr>';
 		});
 		tbl.innerHTML = h + '</tbody>';
 	}
@@ -257,6 +257,13 @@
 		box.innerHTML = h;
 	}
 
+	// Repair is offered only for plugins that have an ojs-services package.
+	function inCatalog(product) {
+		if (!catalog || catalog.status !== 'ok') return false;
+		var lp = String(product).toLowerCase();
+		return (catalog.plugins || []).some(function (c) { return String(c.product).toLowerCase() === lp; });
+	}
+
 	function loadCatalog() {
 		var btn = $('bpmLoadCatalog');
 		if (btn) { btn.disabled = true; btn.textContent = t('loading'); }
@@ -264,6 +271,7 @@
 			catalog = d;
 			var b = $('bpmLoadCatalog'); if (b) b.disabled = false;
 			renderCatalog();
+			renderPlugins(); // Repair buttons depend on the catalog
 		});
 	}
 
@@ -383,6 +391,8 @@
 	document.addEventListener('change', function (e) { if (e.target && e.target.id === 'bpmOnlyProblems') renderPlugins(); });
 
 	applyStatic(); renderSelf(); loadPlugins();
+	// Site administrators see Repair buttons, which need the catalog (cached on the server for an hour).
+	if (C.isSiteAdmin) loadCatalog();
 })();
 </script>
 {/literal}

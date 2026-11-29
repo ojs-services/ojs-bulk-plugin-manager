@@ -281,6 +281,7 @@ class BulkPluginManagerHandler extends Handler
                     'product' => $pkg['product'],
                     'description' => $descriptions[$repo] ?? '',
                     'available' => $pkg['version'],
+                    'line' => $pkg['line'],
                     'installed' => $current,
                     'state' => $current === null ? 'install' : (version_compare($pkg['version'], $current, '>') ? 'update' : 'current'),
                     'protected' => in_array($pkg['product'], BpmInstaller::PROTECTED_PRODUCTS, true),

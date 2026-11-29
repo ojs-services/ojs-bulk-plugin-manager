@@ -325,6 +325,26 @@ class BpmInstaller
                 throw new Exception('OJS could not run the plugin\'s upgrade step: ' . $installer->getErrorString());
             }
         }
+        $this->recordVersion($version);
+    }
+
+    /**
+     * Make $version the current version record. When a row for exactly this
+     * version is already there (a site that went back to an older version),
+     * that row becomes current instead of inserting a duplicate.
+     */
+    private function recordVersion(Version $version): void
+    {
+        $match = fn () => DB::table('versions')
+            ->where('product_type', $version->getProductType())->where('product', $version->getProduct())
+            ->where('major', (int) $version->getMajor())->where('minor', (int) $version->getMinor())
+            ->where('revision', (int) $version->getRevision())->where('build', (int) $version->getBuild());
+        if ($match()->exists()) {
+            DB::table('versions')->where('product_type', $version->getProductType())->where('product', $version->getProduct())
+                ->update(['current' => 0]);
+            $match()->update(['current' => 1]);
+            return;
+        }
         $version->setCurrent(1);
         DAORegistry::getDAO('VersionDAO')->insertVersion($version, true);
     }
