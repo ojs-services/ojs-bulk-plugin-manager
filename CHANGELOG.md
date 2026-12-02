@@ -3,6 +3,9 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 1.12.6.0 — 2026-12-02 — OJS 3.3
+- Security fix for installing and updating OJS Services plugins. Please update.
+
 ## 1.12.5.1 — 2026-11-27 — OJS 3.3
 - Install and update: if anything fails after the existing plugin has started to be replaced — including PHP errors, not only reported failures — the previous version (files and database version record) is restored. Before, such an error could leave the plugin removed or half-updated.
 - The temporary download folder is removed after each install on Windows servers too.

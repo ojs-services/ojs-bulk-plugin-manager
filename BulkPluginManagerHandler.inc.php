@@ -1171,10 +1171,21 @@ class BulkPluginManagerHandler extends Handler
     }
 
     /**
-     * Download and install plugin
+     * Download and install plugin.
+     *
+     * @param string $checksum expected checksum of the package, required:
+     *        "sha256:<hex>" (ojs-services release assets) or an md5 hex string
+     *        (PKP Plugin Gallery). An empty value is refused.
+     * @param array|null $redirectHosts when set, every redirect must stay on
+     *        HTTPS and on one of these hosts
      */
-    private function downloadAndInstall($category, $product, $packageUrl, $md5sum, $isNewInstall = false)
+    private function downloadAndInstall($category, $product, $packageUrl, $checksum, $isNewInstall = false, $redirectHosts = null)
     {
+        $checksum = strtolower(trim((string) $checksum));
+        if (!preg_match('/^(sha256:[0-9a-f]{64}|[0-9a-f]{32})$/', $checksum)) {
+            return 'The package has no checksum to verify, so it is not installed. Nothing was changed.';
+        }
+
         $tempDir = sys_get_temp_dir() . '/ojs_plugin_' . uniqid();
         if (!mkdir($tempDir, 0755, true)) {
             return 'Temp dir creation failed';
@@ -1189,8 +1200,22 @@ class BulkPluginManagerHandler extends Handler
             $packageFile = $tempDir . '/plugin.tar.gz';
             $client = Application::get()->getHttpClient();
 
+            $options = ['sink' => $packageFile, 'timeout' => 60];
+            if ($redirectHosts !== null) {
+                // Every redirect must stay on HTTPS and on an allowed host.
+                $options['allow_redirects'] = [
+                    'max' => 5,
+                    'strict' => true,
+                    'protocols' => ['https'],
+                    'on_redirect' => function ($req, $resp, $uri) use ($redirectHosts) {
+                        if (strtolower($uri->getScheme()) !== 'https' || !in_array(strtolower($uri->getHost()), $redirectHosts, true)) {
+                            throw new Exception('the download was redirected to an untrusted address');
+                        }
+                    },
+                ];
+            }
             try {
-                $client->request('GET', $packageUrl, ['sink' => $packageFile, 'timeout' => 60]);
+                $client->request('GET', $packageUrl, $options);
             } catch (Throwable $e) {
                 throw new Exception('Download failed: ' . $e->getMessage());
             }
@@ -1199,9 +1224,12 @@ class BulkPluginManagerHandler extends Handler
                 throw new Exception('Download failed or file too small');
             }
 
-            // Verify MD5
-            if ($md5sum && md5_file($packageFile) !== $md5sum) {
-                throw new Exception('MD5 checksum mismatch');
+            // Verify the checksum (required)
+            $actual = strpos($checksum, 'sha256:') === 0
+                ? 'sha256:' . hash_file('sha256', $packageFile)
+                : md5_file($packageFile);
+            if (!hash_equals($checksum, (string) $actual)) {
+                throw new Exception('Package checksum mismatch. Nothing was changed.');
             }
 
             // Extract
@@ -2466,38 +2494,25 @@ class BulkPluginManagerHandler extends Handler
         ob_start(); // swallow any stray warnings/notices so they can't corrupt the JSON
         $this->requireCSRF($request);
 
-        $product = $request->getUserVar('product');
-        $downloadUrl = $request->getUserVar('downloadUrl');
+        // Only the product name is taken from the request. The package address,
+        // its category and its checksum are looked up on the server from the
+        // ojs-services GitHub organisation; a downloadUrl or category sent by
+        // the browser is ignored.
+        $product = (string) $request->getUserVar('product');
         $action = $request->getUserVar('action'); // 'install' or 'update'
-        $category = $request->getUserVar('category') ?: 'generic';
 
-        if (!$product || !$downloadUrl) {
-            $this->jsonResponse('error', 'Missing parameters');
-        }
-
-        // Security: validate product name
-        if (preg_match('/[^a-zA-Z0-9_]/', $product)) {
+        if ($product === '' || preg_match('/[^a-zA-Z0-9_]/', $product)) {
             $this->jsonResponse('error', 'Invalid product name');
         }
 
-        // Security: validate category
-        if (!in_array($category, self::ALLOWED_CATEGORIES)) {
-            $this->jsonResponse('error', 'Invalid category');
+        $package = $this->resolveOjsServicesPackage($product);
+        if (!is_array($package)) {
+            $this->jsonResponse('error', $package, $product);
         }
-
-        // Security (SSRF guard): strictly validate the download URL with parse_url.
-        // A substring check is insufficient — e.g. https://evil.com/github.com/ojs-services/
-        // would pass. Require HTTPS, a GitHub host, and an /ojs-services/ path.
-        if (!$this->isAllowedGithubUrl($downloadUrl)) {
-            $this->jsonResponse('error', 'Invalid download URL: must be an HTTPS ojs-services GitHub URL');
-        }
-        // Source archives (tarball/zipball) are not installable release packages.
-        if (preg_match('#/(tarball|zipball)/#i', (string) parse_url($downloadUrl, PHP_URL_PATH))) {
-            $this->jsonResponse('error', 'No release package exists for this OJS version (source archives are not installed).');
-        }
+        $category = $package['category'];
 
         try {
-            $result = $this->downloadAndInstall($category, $product, $downloadUrl, '', $action === 'install');
+            $result = $this->downloadAndInstall($category, $product, $package['url'], $package['checksum'], $action === 'install', self::GITHUB_DOWNLOAD_HOSTS);
             if ($result !== true) {
                 throw new Exception($result);
             }
@@ -2518,31 +2533,76 @@ class BulkPluginManagerHandler extends Handler
     }
 
     /**
-     * SSRF guard: return true only for HTTPS URLs on a trusted GitHub host whose
-     * path targets the ojs-services organization.
+     * Hosts a release download may be redirected to: github.com itself and
+     * GitHub's own release-asset storage. The starting address is checked
+     * separately (isAllowedGithubUrl), and the package checksum comes from the
+     * GitHub API, so the bytes must be exactly the published asset.
      */
-    private function isAllowedGithubUrl($url)
+    const GITHUB_DOWNLOAD_HOSTS = array('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com');
+
+    /**
+     * A release asset of the ojs-services organisation, and nothing else:
+     * https://github.com/ojs-services/<repo>/releases/download/<tag>/<file>.
+     * The owner must be exactly "ojs-services" (first path segment), and when
+     * $repo is given the repository must be exactly that one.
+     */
+    private function isAllowedGithubUrl($url, $repo = null)
     {
         $parsed = parse_url((string) $url);
-        if (!$parsed || !isset($parsed['scheme'], $parsed['host'], $parsed['path'])) {
+        if (!$parsed || !isset($parsed['scheme'], $parsed['host'], $parsed['path'])
+            || isset($parsed['user']) || isset($parsed['pass']) || isset($parsed['port']) || isset($parsed['query']) || isset($parsed['fragment'])) {
             return false;
         }
-        if (strtolower($parsed['scheme']) !== 'https') {
+        if (strtolower($parsed['scheme']) !== 'https' || strtolower($parsed['host']) !== 'github.com') {
             return false;
         }
-        $host = strtolower($parsed['host']);
-        $allowedHosts = array('github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com');
-        if (!in_array($host, $allowedHosts, true)) {
+        if (!preg_match('#^/ojs-services/([A-Za-z0-9._-]+)/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.tar\.gz$#', $parsed['path'], $m)) {
             return false;
         }
-        // Path must reference the ojs-services org (e.g. /ojs-services/... or /repos/ojs-services/...).
-        // objects.githubusercontent.com serves opaque asset paths from a github.com release, so
-        // it is allowed by host alone.
-        if ($host === 'objects.githubusercontent.com') {
-            return true;
+        return $repo === null || $m[1] === $repo;
+    }
+
+    /**
+     * Find, on the server, the package of an ojs-services plugin for this OJS
+     * line: its repository, category, release asset address and the asset's
+     * sha256 digest from the GitHub API.
+     *
+     * @return array|string array('category', 'url', 'checksum') or an error message
+     */
+    private function resolveOjsServicesPackage($product)
+    {
+        $result = $this->fetchOjsServicesPlugins(false);
+        $entry = null;
+        foreach ((array) ($result['plugins'] ?? array()) as $plugin) {
+            if (($plugin['product'] ?? null) === $product) {
+                $entry = $plugin;
+                break;
+            }
         }
-        return (strpos($parsed['path'], '/ojs-services/') !== false
-            || strpos($parsed['path'], '/repos/ojs-services/') !== false);
+        if ($entry === null) {
+            return 'This plugin is not an ojs-services plugin. Nothing was changed.';
+        }
+        if (empty($entry['compatible']) || empty($entry['downloadUrl'])) {
+            return 'No release package exists for this OJS version. Nothing was changed.';
+        }
+        if (!in_array($entry['category'], self::ALLOWED_CATEGORIES, true)) {
+            return 'Invalid category. Nothing was changed.';
+        }
+        if (!$this->isAllowedGithubUrl($entry['downloadUrl'], $entry['repo'])) {
+            return 'The package address is not an ojs-services release package. Nothing was changed.';
+        }
+        $selected = $this->selectCompatibleRelease($entry['repo'], false);
+        $digest = null;
+        foreach ((array) ($selected['release']['assets'] ?? array()) as $asset) {
+            if (($asset['browser_download_url'] ?? null) === $entry['downloadUrl']) {
+                $digest = strtolower((string) ($asset['digest'] ?? ''));
+                break;
+            }
+        }
+        if (!$digest || !preg_match('/^sha256:[0-9a-f]{64}$/', $digest)) {
+            return 'The release package has no published checksum, so it is not installed. Nothing was changed.';
+        }
+        return array('category' => $entry['category'], 'url' => $entry['downloadUrl'], 'checksum' => $digest);
     }
 
     /**

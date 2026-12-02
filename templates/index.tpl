@@ -50,7 +50,7 @@
         <!-- Footer / attribution -->
         <div class="footer">
             <span data-i18n="poweredBy">Powered by</span> <a href="https://ojs-services.com/" target="_blank">OJS Services</a> ·
-            <span data-i18n="version">Version</span> 1.12.5 ·
+            <span data-i18n="version">Version</span> 1.12.6 ·
             OJS <span id="ojsVersion">-</span>
         </div>
 
@@ -2006,7 +2006,8 @@
                 setTimeout(function() { btn.textContent = origText; btn.disabled = false; }, 3000);
             }
         };
-        xhr.send(withCsrf('product=' + encodeURIComponent(product) + '&downloadUrl=' + encodeURIComponent(downloadUrl) + '&action=' + encodeURIComponent(action) + '&category=' + encodeURIComponent(category || 'generic')));
+        // only the product is sent; the server looks up the package itself
+        xhr.send(withCsrf('product=' + encodeURIComponent(product) + '&action=' + encodeURIComponent(action)));
     }
 
     // Override setActiveTab to lazy-load OJS Services data
