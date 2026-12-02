@@ -6,18 +6,23 @@
  * @class BulkPluginManagerPlugin
  * @brief Bulk Plugin Manager for OJS 3.4 / 3.5.
  *
- * Normal page requests do no extra work: the plugin only routes its own
- * page and adds an English fallback for its own missing texts.
+ * Little work on other requests: the plugin routes its own page, adds an
+ * English fallback for its own missing texts, and adds a link to the backend
+ * side menu for journal managers and site administrators.
  */
 
 namespace APP\plugins\generic\bulkPluginManager;
 
 use APP\core\Application;
+use APP\template\TemplateManager;
+use PKP\core\PKPPageRouter;
 use PKP\facades\Locale;
 use PKP\linkAction\LinkAction;
 use PKP\linkAction\request\RedirectAction;
 use PKP\plugins\GenericPlugin;
 use PKP\plugins\Hook;
+use PKP\security\Role;
+use PKP\security\Validation;
 
 class BulkPluginManagerPlugin extends GenericPlugin
 {
@@ -40,8 +45,41 @@ class BulkPluginManagerPlugin extends GenericPlugin
 
         if ($success && $this->getEnabled($mainContextId)) {
             Hook::add('LoadHandler', [$this, 'callbackLoadHandler']);
+            Hook::add('TemplateManager::setupBackendPage', [$this, 'callbackSetupBackendPage']);
         }
         return $success;
+    }
+
+    /**
+     * Backend side menu link, for journal managers and site administrators
+     * (the same roles that may open the page; as in the OJS 3.3 version).
+     */
+    public function callbackSetupBackendPage(string $hookName, array $args): bool
+    {
+        $request = Application::get()->getRequest();
+        $context = $request->getContext();
+        $user = $request->getUser();
+        $router = $request->getRouter();
+        if (!$context || !$user || !$router instanceof PKPPageRouter) {
+            return Hook::CONTINUE;
+        }
+        if (!$user->hasRole([Role::ROLE_ID_MANAGER], $context->getId()) && !Validation::isSiteAdmin()) {
+            return Hook::CONTINUE;
+        }
+        $templateMgr = TemplateManager::getManager($request);
+        $menu = (array) $templateMgr->getState('menu');
+        if (empty($menu) || isset($menu[self::PAGE])) {
+            return Hook::CONTINUE;
+        }
+        $menu[self::PAGE] = [
+            'name' => $this->getDisplayName(),
+            'url' => $request->getDispatcher()->url($request, Application::ROUTE_PAGE, null, self::PAGE),
+            'isCurrent' => $router->getRequestedPage($request) === self::PAGE,
+            // OJS 3.5 menu entries need an icon from the core set; 3.4 ignores it
+            'icon' => 'Tools',
+        ];
+        $templateMgr->setState(['menu' => $menu]);
+        return Hook::CONTINUE;
     }
 
     /**

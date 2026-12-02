@@ -3,6 +3,9 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.2.3.0 — 2026-12-02 — OJS 3.4–3.5
+- Link to Bulk Plugin Manager in the backend side menu, for journal managers and site administrators, while the plugin is enabled (as in the OJS 3.3 version). In languages without a translation the link text is English.
+
 ## 2.2.2.0 — 2026-11-29 — OJS 3.4–3.5
 - Undo after a failed update or repair writes the previous version back in place, file by file, with every file checked and missing files written once more; files that the failed version brought are deleted afterwards. The plugin folder is no longer removed and recreated. The database version records are restored exactly as before.
 - If files still cannot be written back, the message lists them, says that the previous version could not be fully restored, and names the backup file that is kept.

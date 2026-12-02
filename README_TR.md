@@ -1,6 +1,6 @@
 # OJS 3.4 / 3.5 Toplu Eklenti Yöneticisi
 
-![Version](https://img.shields.io/badge/versiyon-2.2.2-blue)
+![Version](https://img.shields.io/badge/versiyon-2.2.3-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/lisans-GPL--3.0-orange)
 
@@ -47,7 +47,7 @@ Sayfa ve stilleri bilerek eklentinin kök klasöründe durur. Böylece alt klas�
 
 ## Erişim
 
-Site yöneticileri ve dergi yöneticileri.
+Site yöneticileri ve dergi yöneticileri; yönetim panelinin sol menüsündeki **Toplu Eklenti Yöneticisi** bağlantısından ya da şu adresten:
 
 ```
 https://siteniz.com/index.php/DERGI/bulkPluginManager
