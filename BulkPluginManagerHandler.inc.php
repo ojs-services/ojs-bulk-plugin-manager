@@ -205,6 +205,23 @@ class BulkPluginManagerHandler extends Handler
     }
 
     /**
+     * The md5 of a PKP Gallery release. plugins.xml carries it as an
+     * attribute: <release version="1.2.1.1" md5="...">. A child <md5>
+     * element is read as a fallback.
+     *
+     * @param SimpleXMLElement $release
+     * @return string lowercase md5, or '' when the release has none
+     */
+    private function galleryReleaseMd5($release)
+    {
+        $md5 = trim((string) $release['md5']);
+        if ($md5 === '' && isset($release->md5)) {
+            $md5 = trim((string) $release->md5);
+        }
+        return strtolower($md5);
+    }
+
+    /**
      * Pick the newest PKP Gallery release compatible with the running OJS.
      *
      * plugins.xml structure (compatibility is declared as CHILD <version>
@@ -516,7 +533,7 @@ class BulkPluginManagerHandler extends Handler
                     'name' => (string) $plugin->name,
                     'version' => (string) $latestRelease['version'],
                     'package' => (string) $latestRelease->package,
-                    'md5' => (string) $latestRelease->md5
+                    'md5' => $this->galleryReleaseMd5($latestRelease)
                 );
             }
         }
@@ -564,7 +581,7 @@ class BulkPluginManagerHandler extends Handler
                 'fileVersion' => $info['fileVersion'] ?: '-',
                 'galleryVersion' => $galleryVer,
                 'package' => (string) $latestRelease->package,
-                'md5' => (string) $latestRelease->md5
+                'md5' => $this->galleryReleaseMd5($latestRelease)
             );
 
             // Case 0: Not installed at all - available for installation
@@ -1620,7 +1637,7 @@ class BulkPluginManagerHandler extends Handler
                     'product' => $product,
                     'category' => $category,
                     'package' => (string) $bestRelease->package,
-                    'md5' => (string) $bestRelease->md5,
+                    'md5' => $this->galleryReleaseMd5($bestRelease),
                     'version' => (string) $bestRelease['version']
                 );
             }

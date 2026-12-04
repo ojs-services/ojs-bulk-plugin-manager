@@ -3,6 +3,9 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 1.12.6.1 — 2026-12-04 — OJS 3.3
+- Fixes installs and updates from the PKP Plugin Gallery, which 1.12.6.0 refused with "The package has no checksum to verify". The gallery checksum is now read correctly and still checked before every install. Please update.
+
 ## 1.12.6.0 — 2026-12-02 — OJS 3.3
 - Security fix for installing and updating OJS Services plugins. Please update.
 
