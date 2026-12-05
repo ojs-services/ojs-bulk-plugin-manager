@@ -70,7 +70,11 @@
 			installing: 'Working…', instOk: 'Done', instFail: 'Not completed',
 			backup: 'Backup', smoke: 'Load test', smoke_passed: 'passed', smoke_failed: 'failed', smoke_skipped: 'skipped (no command-line PHP on this server; logged)',
 			repair: 'Repair', removedOld: 'Old files removed',
-			confirmRepair: 'Repair {p} {v}? Its files are rewritten from the package of the installed version. The current folder is backed up first and restored automatically if anything fails.'
+			confirmRepair: 'Repair {p} {v}? Its files are rewritten from the package of the installed version. The current folder is backed up first and restored automatically if anything fails.',
+			e_noChecksum: 'The package has no checksum to verify, so it is not installed. Nothing was changed.',
+			e_checksumMismatch: 'Package checksum mismatch. Nothing was changed.',
+			e_untrustedRedirect: 'The download was redirected to an untrusted address. Nothing was changed.',
+			e_badUrl: 'Only ojs-services release packages are downloaded. Nothing was changed.'
 		},
 		tr: {
 			title: 'Toplu Eklenti Yöneticisi', version: 'Sürüm',
@@ -103,13 +107,19 @@
 			installing: 'Çalışıyor…', instOk: 'Tamamlandı', instFail: 'Tamamlanmadı',
 			backup: 'Yedek', smoke: 'Yükleme testi', smoke_passed: 'geçti', smoke_failed: 'başarısız', smoke_skipped: 'atlandı (bu sunucuda komut satırı PHP yok; günlüğe yazıldı)',
 			repair: 'Onar', removedOld: 'Silinen eski dosya',
-			confirmRepair: '{p} {v} onarılsın mı? Dosyaları, kurulu sürümün paketinden yeniden yazılır. Mevcut klasör önce yedeklenir; bir şey ters giderse kendiliğinden geri gelir.'
+			confirmRepair: '{p} {v} onarılsın mı? Dosyaları, kurulu sürümün paketinden yeniden yazılır. Mevcut klasör önce yedeklenir; bir şey ters giderse kendiliğinden geri gelir.',
+			e_noChecksum: 'Paketin doğrulanacak sağlama değeri yok, bu yüzden kurulmadı. Hiçbir şey değişmedi.',
+			e_checksumMismatch: 'Paketin sağlama değeri tutmuyor. Hiçbir şey değişmedi.',
+			e_untrustedRedirect: 'İndirme güvenilmeyen bir adrese yönlendirildi. Hiçbir şey değişmedi.',
+			e_badUrl: 'Yalnız ojs-services sürüm paketleri indirilir. Hiçbir şey değişmedi.'
 		}
 	};
 	var lang = (function () { try { var s = localStorage.getItem('bpmLang'); if (s === 'en' || s === 'tr') return s; } catch (e) {} return C.locale === 'tr' ? 'tr' : 'en'; })();
 	var plugins = [], lastResult = null;
 
 	function t(k, v) { var s = (T[lang] && T[lang][k]) || T.en[k] || k; if (v) Object.keys(v).forEach(function (n) { s = s.split('{' + n + '}').join(v[n]); }); return s; }
+	// Server message, or its translation when the server sent a known reason code
+	function msg(r) { return r && r.code && T.en['e_' + r.code] ? t('e_' + r.code) : ((r && r.message) || ''); }
 	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 	function $(id) { return document.getElementById(id); }
 
@@ -187,7 +197,7 @@
 	function renderResult(r) {
 		var box = $('bpmResult');
 		if (!r) { box.innerHTML = ''; return; }
-		if (r.status !== 'ok') { box.innerHTML = '<div class="bpm-box bpm-bad"><strong>' + esc(t('error')) + ':</strong> ' + esc(r.message || '') + '</div>'; return; }
+		if (r.status !== 'ok') { box.innerHTML = '<div class="bpm-box bpm-bad"><strong>' + esc(t('error')) + ':</strong> ' + esc(msg(r)) + '</div>'; return; }
 		var h = '<h2>' + esc(t('resultFor')) + ': ' + esc(r.plugin.product) + '</h2>';
 		h += '<dl class="bpm-meta"><dt>' + esc(t('package')) + '</dt><dd>' + esc(r.package.asset) + ' (' + esc(r.package.repo) + ', ' + esc(r.package.tag) + ')</dd>'
 			+ '<dt>' + esc(t('pkgVersion')) + '</dt><dd>' + esc(r.package.version) + ' — ' + esc(r.package.sameAsInstalled ? t('same') : t('notSame')) + '</dd>'
@@ -245,7 +255,7 @@
 		var box = $('bpmInstallResult');
 		if (!r) { box.innerHTML = ''; return; }
 		var ok = r.status === 'ok';
-		var h = '<div class="bpm-box ' + (ok ? 'bpm-ok' : 'bpm-bad') + '"><strong>' + esc(t(ok ? 'instOk' : 'instFail')) + ':</strong> ' + esc((r.product ? r.product + ' — ' : '') + (r.message || '')) + '</div>';
+		var h = '<div class="bpm-box ' + (ok ? 'bpm-ok' : 'bpm-bad') + '"><strong>' + esc(t(ok ? 'instOk' : 'instFail')) + ':</strong> ' + esc((r.product ? r.product + ' — ' : '') + msg(r)) + '</div>';
 		var meta = '';
 		if (r['package']) meta += '<dt>' + esc(t('package')) + '</dt><dd>' + esc(r['package'].asset) + '</dd><dt>SHA-256</dt><dd>' + esc(r['package'].sha256) + '</dd>';
 		if (r.installedVersion) meta += '<dt>' + esc(t('installed')) + '</dt><dd>' + esc(r.installedVersion) + '</dd>';

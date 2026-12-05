@@ -1,6 +1,6 @@
 # Bulk Plugin Manager for OJS 3.4 / 3.5
 
-![Version](https://img.shields.io/badge/version-2.2.3-blue)
+![Version](https://img.shields.io/badge/version-2.2.4-blue)
 ![OJS](https://img.shields.io/badge/OJS-3.4%20%7C%203.5-green)
 ![License](https://img.shields.io/badge/license-GPL--3.0-orange)
 

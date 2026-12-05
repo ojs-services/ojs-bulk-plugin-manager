@@ -3,6 +3,9 @@
 All notable changes to this plugin. Line = supported OJS series.
 Package name: `bulkPluginManager-ojs<line>-<version>.tar.gz`.
 
+## 2.2.4.0 — 2026-12-05 — OJS 3.4–3.5
+- Security fix for installing and updating OJS Services plugins. Please update.
+
 ## 2.2.3.0 — 2026-12-02 — OJS 3.4–3.5
 - Link to Bulk Plugin Manager in the backend side menu, for journal managers and site administrators, while the plugin is enabled (as in the OJS 3.3 version). In languages without a translation the link text is English.
 

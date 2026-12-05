@@ -33,6 +33,9 @@ class BpmReleases
     /** Largest package that is downloaded, bytes */
     public const MAX_PACKAGE_BYTES = 52428800;
 
+    /** Hosts a package download may be redirected to (GitHub's asset storage) */
+    public const DOWNLOAD_HOSTS = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'];
+
     public function __construct(private string $ojsLine)
     {
     }
@@ -98,6 +101,8 @@ class BpmReleases
                     'tag' => (string) ($release['tag_name'] ?? ''),
                     'asset' => $name,
                     'url' => (string) ($asset['browser_download_url'] ?? ''),
+                    // GitHub's checksum of the asset ("sha256:<hex>"); required for download
+                    'digest' => strtolower(trim((string) ($asset['digest'] ?? ''))),
                     'version' => $m[4],
                     'product' => $m[1],
                     // OJS line from the package name: "3.4–3.5" or "3.5"
@@ -130,24 +135,82 @@ class BpmReleases
     }
 
     /**
-     * Download a package into $dir; only HTTPS from github.com/ojs-services.
+     * Is $url the release asset $assetName of $repo at github.com/ojs-services?
+     * Exactly https://github.com/ojs-services/<repo>/releases/download/<tag>/<asset>,
+     * with no user, password, port, query or fragment.
      */
-    public function download(string $url, string $dir, string $assetName): string
+    public function isPackageUrl(string $url, string $repo, string $tag, string $assetName): bool
     {
         $parts = parse_url($url);
         if (!$parts || strtolower($parts['scheme'] ?? '') !== 'https' || strtolower($parts['host'] ?? '') !== 'github.com'
-            || stripos($parts['path'] ?? '', '/' . self::ORG . '/') !== 0 || !preg_match(self::ASSET_PATTERN, $assetName)) {
-            throw new Exception('Only ojs-services release packages are downloaded.');
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || isset($parts['query']) || isset($parts['fragment'])
+            || strpos($url, '#') !== false || strpos($url, '?') !== false) {
+            return false;
         }
+        if (!preg_match('#^/' . self::ORG . '/([A-Za-z0-9._-]+)/releases/download/([^/]+)/([^/]+\.tar\.gz)$#', (string) ($parts['path'] ?? ''), $m)) {
+            return false;
+        }
+        return $repo !== '' && $m[1] === $repo
+            && rawurldecode($m[2]) === $tag
+            && $m[3] === $assetName
+            && preg_match(self::ASSET_PATTERN, $assetName) === 1;
+    }
+
+    /**
+     * Download a package into $dir and check it against GitHub's checksum.
+     * Only the exact release asset URL of the package's repository; redirects
+     * only over HTTPS to GitHub's download hosts.
+     *
+     * @param array{repo: string, tag: string, asset: string, url: string, digest?: string} $package
+     *
+     * @throws BpmPackageException when the package is refused (nothing was changed)
+     */
+    public function download(array $package, string $dir): string
+    {
+        $url = (string) ($package['url'] ?? '');
+        $assetName = (string) ($package['asset'] ?? '');
+        if (!$this->isPackageUrl($url, (string) ($package['repo'] ?? ''), (string) ($package['tag'] ?? ''), $assetName)) {
+            throw new BpmPackageException('badUrl', 'Only ojs-services release packages are downloaded. Nothing was changed.');
+        }
+        $digest = strtolower(trim((string) ($package['digest'] ?? '')));
+        if (!preg_match('/^sha256:[0-9a-f]{64}$/', $digest)) {
+            throw new BpmPackageException('noChecksum', 'The package has no checksum to verify, so it is not installed. Nothing was changed.');
+        }
+
         $file = $dir . '/' . $assetName;
-        Application::get()->getHttpClient()->request('GET', $url, [
-            'sink' => $file,
-            'timeout' => 120,
-            'headers' => ['User-Agent' => 'OJS-Bulk-Plugin-Manager'],
-        ]);
+        $refused = false;
+        try {
+            Application::get()->getHttpClient()->request('GET', $url, [
+                'sink' => $file,
+                'timeout' => 120,
+                'headers' => ['User-Agent' => 'OJS-Bulk-Plugin-Manager'],
+                'allow_redirects' => [
+                    'max' => 5,
+                    'strict' => true,
+                    'protocols' => ['https'],
+                    'on_redirect' => function ($request, $response, $uri) use (&$refused) {
+                        if (strtolower($uri->getScheme()) !== 'https' || !in_array(strtolower($uri->getHost()), static::DOWNLOAD_HOSTS, true)) {
+                            $refused = true;
+                            throw new Exception('redirected to an untrusted address');
+                        }
+                    },
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            @unlink($file);
+            if ($refused || stripos($e->getMessage(), 'allowed redirect protocols') !== false) {
+                throw new BpmPackageException('untrustedRedirect', 'The download was redirected to an untrusted address. Nothing was changed.');
+            }
+            throw new Exception('The package could not be downloaded. Nothing was changed.');
+        }
         $size = is_file($file) ? filesize($file) : 0;
         if ($size < 100 || $size > self::MAX_PACKAGE_BYTES) {
-            throw new Exception('The package could not be downloaded.');
+            @unlink($file);
+            throw new Exception('The package could not be downloaded. Nothing was changed.');
+        }
+        if (!hash_equals($digest, 'sha256:' . hash_file('sha256', $file))) {
+            @unlink($file);
+            throw new BpmPackageException('checksumMismatch', 'Package checksum mismatch. Nothing was changed.');
         }
         return $file;
     }

@@ -172,7 +172,7 @@ class BulkPluginManagerHandler extends Handler
             }
 
             $downloadDir = $integrity->makeScratch($tempBase, 'bpm_diag_d_');
-            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+            $archive = $releases->download($package, $downloadDir);
 
             // Copy stages: system temp, and a folder on the same file system as
             // plugins/ (OJS's cache folder) — never plugins/ itself.
@@ -196,7 +196,7 @@ class BulkPluginManagerHandler extends Handler
             ] + $result;
         } catch (Throwable $e) {
             error_log('BulkPluginManager diagnose ' . $category . '/' . $product . ': ' . $e->getMessage());
-            $response = ['status' => 'error', 'message' => $e->getMessage()];
+            $response = $this->errorResponse($e);
         } finally {
             if ($downloadDir !== null) {
                 $integrity->removeTree($downloadDir);
@@ -241,12 +241,12 @@ class BulkPluginManagerHandler extends Handler
                 throw new \Exception('No ojs-services package of the installed version (' . $installedVersion . ') was found, so the plugin cannot be repaired here. Nothing was changed.');
             }
             $downloadDir = $integrity->makeScratch(rtrim(sys_get_temp_dir(), '/\\'), 'bpm_rep_d_');
-            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+            $archive = $releases->download($package, $downloadDir);
             $response = (new BpmInstaller($integrity))->install($archive, $product, true)
                 + ['package' => ['asset' => $package['asset'], 'repo' => $package['repo'], 'tag' => $package['tag'], 'sha256' => hash_file('sha256', $archive)]];
         } catch (Throwable $e) {
             error_log('BulkPluginManager repair ' . $category . '/' . $product . ': ' . $e->getMessage());
-            $response = ['status' => 'error', 'message' => $e->getMessage(), 'stages' => []];
+            $response = $this->errorResponse($e) + ['stages' => []];
         } finally {
             if ($downloadDir !== null) {
                 $integrity->removeTree($downloadDir);
@@ -323,12 +323,12 @@ class BulkPluginManagerHandler extends Handler
                 throw new \Exception('No package of this plugin for this OJS version was found. Nothing was changed.');
             }
             $downloadDir = $integrity->makeScratch(rtrim(sys_get_temp_dir(), '/\\'), 'bpm_inst_d_');
-            $archive = $releases->download($package['url'], $downloadDir, $package['asset']);
+            $archive = $releases->download($package, $downloadDir);
             $response = (new BpmInstaller($integrity))->install($archive, $product)
                 + ['package' => ['asset' => $package['asset'], 'repo' => $repo, 'tag' => $package['tag'], 'sha256' => hash_file('sha256', $archive)]];
         } catch (Throwable $e) {
             error_log('BulkPluginManager install ' . $repo . '/' . $product . ': ' . $e->getMessage());
-            $response = ['status' => 'error', 'message' => $e->getMessage(), 'stages' => []];
+            $response = $this->errorResponse($e) + ['stages' => []];
         } finally {
             if ($downloadDir !== null) {
                 $integrity->removeTree($downloadDir);
@@ -406,6 +406,19 @@ class BulkPluginManagerHandler extends Handler
     {
         $session = $request->getSession();
         return method_exists($session, 'token') ? (string) $session->token() : (string) $session->getCSRFToken();
+    }
+
+    /**
+     * Error answer; a refused package also carries its reason code, so the page
+     * can show the message in the selected language.
+     */
+    private function errorResponse(Throwable $e): array
+    {
+        $response = ['status' => 'error', 'message' => $e->getMessage()];
+        if ($e instanceof BpmPackageException) {
+            $response['code'] = $e->getReason();
+        }
+        return $response;
     }
 
     /**
